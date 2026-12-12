@@ -1,54 +1,56 @@
-# S50 Control — ZLT S50 router Android app
+# S50 Control
 
-ZLT S50 (Raviya Unlock firmware 1.10.1) router eka phone eken lesiyen manage karanna hadapu Kotlin / Jetpack Compose app ekak.
+An Android app for managing the **ZLT S50 4G router** (Raviya Unlock firmware 1.10.1), built with Kotlin and Jetpack Compose.
+
+## Download
+Every push to `main` is built by GitHub Actions. Get the latest APK from the
+[Releases page](../../releases/latest), open it on your phone and allow "Install unknown apps" if asked.
 
 ## Features
-| Tab | Monawada karanne |
+| Tab | What it does |
 |---|---|
-| **Home** | Signal (RSRP/SINR/RSRQ/RSSI, colours walin), operator, band, CA, WAN IP, data usage, connected devices, device info. Har 5 secondsakata auto refresh wenawa. |
-| **Wi-Fi** | 2.4G / 5G: name, password (show/copy), ON/OFF, hide SSID. Save karanna kalin confirm karanawa. |
-| **Xray** | Status (Xray, tun2socks, tun0), Start/Stop/Restart, auto-start, ping, public IP, profiles (use/delete), vmess:// / vless:// link eken aluth profile add karanna. |
-| **SMS/USSD** | Inbox (read/delete), New SMS, USSD code yawala reply eka balanna. |
-| **More** | Network mode (Auto/4G/3G/2G), UPnP, Reboot, Logout, okkoma router settings categories 30 (read-only view), saha full web admin panel eka (WebView). |
+| **Home** | Live signal (RSRP / SINR / RSRQ with colour-coded quality), operator, band, carrier aggregation, WAN IP, data usage, connected devices and router details. Refreshes every 5 seconds. |
+| **Wi-Fi** | 2.4 GHz and 5 GHz: name, password (show / copy, strength hint), on/off and hidden network. Asks before saving. |
+| **VPN** | Xray status (core, tun2socks, tun0), start / stop / restart, start on boot, latency and public IP test, server profiles, add a server from a `vmess://` or `vless://` link. |
+| **Messages** | SMS inbox (read / delete), new SMS with character count, USSD codes with reply. |
+| **Settings** | Network mode, UPnP, restart, sign out, a read-only view of about 30 router setting sections, and the router's full web admin panel. |
 
-## Build karana widiha
-1. **Android Studio** (Ladybug ho aluth ekak) install karanna.
-2. Me folder eka **File → Open** eken open karanna. Gradle sync eka automatically dependencies download karanawa.
-3. Phone eka USB debugging ekka connect karala **Run ▶** karanna,
-   nathnam **Build → Build App Bundle(s)/APK(s) → Build APK(s)**. APK eka `app/build/outputs/apk/debug/` eke hambenawa.
-4. Phone eka router Wi-Fi ekata connect karala app eka open karanna. IP `192.168.8.1`, username `user`, router password eka dala login wenna.
+## Build from source
+1. Open this folder in Android Studio (Ladybug or newer).
+2. Let Gradle sync, then choose **Build → Build APK(s)**.
+3. The APK is written to `app/build/outputs/apk/debug/`.
 
-## Danaganna ona de
-- Router API eka HTTP (encrypt karapu naha) witharai. Ehema nisa app eka `192.168.8.1`, `192.168.0.1`, `192.168.1.1` walata witharak cleartext allow karanawa (`res/xml/network_security_config.xml`).
-- "Remember me" damma nam password eka Android Keystore eken encrypt karala save wenawa.
-- **SMS list eka saha USSD reply eka**: router eke JS eken response field names hariyatama confirm karaganna bari una. App eka hambena field eka auto hoyanawa. Wada nokaloth `RouterApi.smsList()` / `ussd()` eke field names hadanna puluwan.
-- Xray panel eke API ekata password ekak naha (`token=s50` witharai). E nisa Wi-Fi ekata connect wena ona kenekuta Xray eka control karanna puluwan.
-- Me app eka WPS, firewall rules, APN edit wage complex settings **pennanawa witharai**. Ewa wenas karanna **More → Full web admin panel** eka use karanna.
+## Notes
+- The router API is plain HTTP, so cleartext traffic is allowed only for local router addresses (`res/xml/network_security_config.xml`).
+- "Keep me signed in" stores the password encrypted with the Android Keystore.
+- SMS list and USSD reply field names were inferred from the router's web UI; the app looks for the first matching field.
+- The Xray panel on port 90 has no password (only `token=s50`), so anyone on the Wi-Fi can control it.
+- Complex settings (WPS, firewall rules, APN editing) are view-only in the app; use **Settings → Web admin panel** to change them.
 
-## API reference (router eken hoyagaththa)
-Okkoma: `POST http://192.168.8.1/cgi-bin/http.cgi`, body JSON `{cmd, method:"GET"|"POST", sessionId, ...}`.
+## API reference
+All calls: `POST http://192.168.8.1/cgi-bin/http.cgi` with a JSON body `{cmd, method:"GET"|"POST", sessionId, ...}`.
 
-| Wade | Request |
+| Action | Request |
 |---|---|
-| Login token | `{cmd:232, method:"GET", sessionId:""}` → `token` |
-| Login | `{cmd:100, method:"POST", username, passwd: sha256(token+password)}` → `sessionId` |
-| Logout | `{cmd:101, method:"POST"}` |
+| Sign-in token | `{cmd:232, method:"GET", sessionId:""}` → `token` |
+| Sign in | `{cmd:100, method:"POST", username, passwd: sha256(token+password)}` → `sessionId` |
+| Sign out | `{cmd:101, method:"POST"}` |
 | Signal / LTE | `{cmd:205}` |
-| WAN / uptime / bytes | `{cmd:0}` |
+| WAN, uptime, bytes | `{cmd:0}` |
 | Device info | `{cmd:207}` |
 | Global status | `{cmd:1003}` |
 | DHCP clients | `{cmd:223}` → `dhcp_list_info[]` |
-| 2.4G / 5G Wi-Fi | `{cmd:2}` / `{cmd:211}` (ssid = base64) |
-| Wi-Fi save | `{cmd:2|211, method:"POST", subcmd:0, wifiOpen, broadcast, ssid:base64, key, cipherSuite, authenticationType}` |
+| 2.4 GHz / 5 GHz Wi-Fi | `{cmd:2}` / `{cmd:211}` (SSID is Base64) |
+| Save Wi-Fi | `{cmd:2|211, method:"POST", subcmd:0, wifiOpen, broadcast, ssid:base64, key, cipherSuite, authenticationType}` |
 | Network mode | GET `{cmd:218}`; POST `{cmd:218, networkMode:"6|24|3|11|10", mode5g:"0"}` |
 | UPnP | `{cmd:333, method:"POST", upnpSwitch:"0|1"}` |
-| Reboot | `{cmd:6, method:"POST", rebootType:1}` |
+| Restart | `{cmd:6, method:"POST", rebootType:1}` |
 | SMS list | `{cmd:12, page_num:1, subcmd:0}` |
-| SMS read | `{cmd:12, method:"POST", index}` |
-| SMS delete | `{cmd:14, method:"POST", index, subcmd:0}` |
-| SMS send | `{cmd:13, method:"POST", phoneNo, content:base64}` |
-| USSD send | `{cmd:350, method:"POST", subcmd:"0", ussd_code}` then poll `{cmd:350}` |
+| Mark SMS read | `{cmd:12, method:"POST", index}` |
+| Delete SMS | `{cmd:14, method:"POST", index, subcmd:0}` |
+| Send SMS | `{cmd:13, method:"POST", phoneNo, content:base64}` |
+| USSD | `{cmd:350, method:"POST", subcmd:"0", ussd_code}`, then poll `{cmd:350}` |
 
-Xray plugin: `GET http://192.168.8.1:90/cgi-bin/control?action=…`
+Xray plugin: `GET http://192.168.8.1:90/cgi-bin/control?action=…` —
 `status`, `ping`, `ip`, `profile_list`, `start|stop|restart|autostart_on|autostart_off&token=s50`,
 `profile_select|profile_delete&id=…&token=s50`, `apply&token=s50&name=…` (POST body = vmess/vless link).

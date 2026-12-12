@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Router eke web API eka http (cleartext) witharai. Local LAN addresses walata witharak cleartext allow karanawa. -->
+<!-- The router's web API is plain HTTP only. Cleartext is allowed for local router addresses only. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">

@@ -5,7 +5,7 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
-/** Login details phone eke encrypted widiyata save karanawa (Android Keystore). */
+/** Stores sign-in details encrypted on the phone (Android Keystore). */
 class Prefs(context: Context) {
     private val prefs: SharedPreferences = runCatching {
         val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()

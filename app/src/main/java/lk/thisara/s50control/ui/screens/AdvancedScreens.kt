@@ -6,98 +6,181 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.SettingsInputAntenna
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.Contacts
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FamilyRestroom
+import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.ManageAccounts
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Radar
+import androidx.compose.material.icons.outlined.Router
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SettingsEthernet
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiPassword
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import lk.thisara.s50control.data.Cmd
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.GradientHeader
+import lk.thisara.s50control.ui.IconBubble
 import lk.thisara.s50control.ui.InfoRow
+import lk.thisara.s50control.ui.theme.Amber
+import lk.thisara.s50control.ui.theme.Emerald
+import lk.thisara.s50control.ui.theme.Fuchsia
+import lk.thisara.s50control.ui.theme.Gradients
+import lk.thisara.s50control.ui.theme.Indigo
+import lk.thisara.s50control.ui.theme.Orange
+import lk.thisara.s50control.ui.theme.Poor
+import lk.thisara.s50control.ui.theme.Rose
+import lk.thisara.s50control.ui.theme.Sky
+import lk.thisara.s50control.ui.theme.Slate
+import lk.thisara.s50control.ui.theme.Teal
+import lk.thisara.s50control.ui.theme.Violet
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Router eke settings categories (read-only). Wenas karanna "Full web admin panel" eka use karanna. */
-private val categories = listOf(
-    "Device information" to Cmd.DEVICE_INFO,
-    "Mobile network / signal" to Cmd.SYS_INFO_NETWORK,
-    "Neighbour cells" to Cmd.GET_NEIGHBOR_INFO,
-    "APN" to Cmd.APN_CONFIG,
-    "Network mode / roaming" to Cmd.NETWORKSET_MODE,
-    "Data usage limits" to Cmd.FLOW_STATISTICS,
-    "LAN / DHCP" to Cmd.NETWORK_CONFIG,
-    "DHCP clients" to Cmd.DHCPCLIENT_INFO,
-    "2.4G Wi-Fi advanced" to Cmd.WIRELESS_ADVANCE,
-    "5G Wi-Fi advanced" to Cmd.WIRELESS5G_ADVANCE,
-    "WPS" to Cmd.WPS_CONFIG,
-    "Wi-Fi MAC filter" to Cmd.WIRELESS_MACFILTER,
-    "Routing table" to Cmd.ROUTER_TABLE,
-    "IP passthrough" to Cmd.IP_PASSTHROUGH,
-    "VPN" to Cmd.VPN_CONFIG,
-    "TR069" to Cmd.TR069_CONFIG,
-    "SNMP" to Cmd.SNMP_SETTING,
-    "Antenna" to Cmd.ANTENNA_MODE_SELECT,
-    "SIP ALG" to Cmd.SIP_ALG_CONFIG,
-    "DMZ" to Cmd.GET_DMZ,
-    "UPnP" to Cmd.FW_UPNP_STATUS,
-    "Static ARP binding" to Cmd.STATIC_ARP_BINDING,
-    "DDoS protection" to Cmd.DDOS_PROTECTION,
-    "Remote web port" to Cmd.REMOTE_WEBPORT_SETTING,
-    "Access control" to Cmd.FW_ACCESS_CONTROL_SIMPLE,
-    "Parental control" to Cmd.PARENT_CONTROL,
-    "Scheduled restart" to Cmd.TIME_TO_RESTART,
-    "Phone book" to Cmd.GET_PHONE_BOOK,
-    "System log" to Cmd.SYS_LOG,
-    "Global status" to Cmd.GETGLOBESTATUS,
+private data class Category(val title: String, val cmd: Int, val icon: ImageVector, val color: Color)
+private data class Group(val name: String, val items: List<Category>)
+
+/** Router settings shown read-only. To change them, use the web admin panel. */
+private val groups = listOf(
+    Group("Device", listOf(
+        Category("Device information", Cmd.DEVICE_INFO, Icons.Outlined.Info, Violet),
+        Category("Global status", Cmd.GETGLOBESTATUS, Icons.Outlined.Dashboard, Indigo),
+        Category("Scheduled restart", Cmd.TIME_TO_RESTART, Icons.Outlined.Schedule, Amber),
+        Category("System log", Cmd.SYS_LOG, Icons.AutoMirrored.Outlined.List, Slate),
+    )),
+    Group("Mobile network", listOf(
+        Category("Signal details", Cmd.SYS_INFO_NETWORK, Icons.Outlined.SignalCellularAlt, Indigo),
+        Category("Neighbouring cells", Cmd.GET_NEIGHBOR_INFO, Icons.Outlined.Radar, Sky),
+        Category("APN", Cmd.APN_CONFIG, Icons.Outlined.SimCard, Teal),
+        Category("Network mode and roaming", Cmd.NETWORKSET_MODE, Icons.Outlined.CellTower, Indigo),
+        Category("Data usage limits", Cmd.FLOW_STATISTICS, Icons.Outlined.BarChart, Orange),
+        Category("Antenna", Cmd.ANTENNA_MODE_SELECT, Icons.Outlined.SettingsInputAntenna, Sky),
+        Category("Phone book", Cmd.GET_PHONE_BOOK, Icons.Outlined.Contacts, Orange),
+    )),
+    Group("Local network", listOf(
+        Category("LAN and DHCP", Cmd.NETWORK_CONFIG, Icons.Outlined.Lan, Teal),
+        Category("DHCP clients", Cmd.DHCPCLIENT_INFO, Icons.Outlined.Devices, Emerald),
+        Category("Routing table", Cmd.ROUTER_TABLE, Icons.Outlined.AccountTree, Slate),
+        Category("IP passthrough", Cmd.IP_PASSTHROUGH, Icons.Outlined.SettingsEthernet, Teal),
+        Category("VPN", Cmd.VPN_CONFIG, Icons.Outlined.VpnKey, Violet),
+        Category("SIP ALG", Cmd.SIP_ALG_CONFIG, Icons.Outlined.Phone, Sky),
+    )),
+    Group("Wi-Fi", listOf(
+        Category("2.4 GHz advanced", Cmd.WIRELESS_ADVANCE, Icons.Outlined.Wifi, Teal),
+        Category("5 GHz advanced", Cmd.WIRELESS5G_ADVANCE, Icons.Outlined.Wifi, Sky),
+        Category("WPS", Cmd.WPS_CONFIG, Icons.Outlined.WifiPassword, Amber),
+        Category("MAC filter", Cmd.WIRELESS_MACFILTER, Icons.Outlined.Block, Rose),
+    )),
+    Group("Security", listOf(
+        Category("DMZ", Cmd.GET_DMZ, Icons.Outlined.Public, Rose),
+        Category("UPnP", Cmd.FW_UPNP_STATUS, Icons.Outlined.Hub, Emerald),
+        Category("Static ARP binding", Cmd.STATIC_ARP_BINDING, Icons.Outlined.Link, Slate),
+        Category("DDoS protection", Cmd.DDOS_PROTECTION, Icons.Outlined.Shield, Emerald),
+        Category("Remote web access", Cmd.REMOTE_WEBPORT_SETTING, Icons.Outlined.Lock, Rose),
+        Category("Access control", Cmd.FW_ACCESS_CONTROL_SIMPLE, Icons.Outlined.Security, Fuchsia),
+        Category("Parental control", Cmd.PARENT_CONTROL, Icons.Outlined.FamilyRestroom, Orange),
+    )),
+    Group("Management", listOf(
+        Category("TR-069", Cmd.TR069_CONFIG, Icons.Outlined.ManageAccounts, Slate),
+        Category("SNMP", Cmd.SNMP_SETTING, Icons.Outlined.Router, Slate),
+    )),
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdvancedViewerScreen(vm: AppViewModel, onBack: () -> Unit) {
     var open by remember { mutableStateOf<Int?>(null) }
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Router settings") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-        )
-        LazyColumn {
-            items(categories) { (label, cmd) ->
-                Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            GradientHeader(
+                title = "Router settings",
+                subtitle = "Read-only view of every section",
+                colors = Gradients.More,
+                navigation = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White) }
+                },
+            )
+        }
+        groups.forEach { g ->
+            item {
+                Text(g.name.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, top = 18.dp, bottom = 6.dp))
+            }
+            items(g.items) { c ->
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                ) {
                     Column {
-                        androidx.compose.foundation.layout.Row(
-                            Modifier.fillMaxWidth().clickable { open = if (open == cmd) null else cmd }.padding(16.dp),
+                        Row(
+                            Modifier.fillMaxWidth().clickable { open = if (open == c.cmd) null else c.cmd }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(label, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                            Icon(if (open == cmd) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
+                            IconBubble(c.icon, c.color, 38)
+                            Spacer(Modifier.width(12.dp))
+                            Text(c.title, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            Icon(if (open == c.cmd) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        if (open == cmd) CategoryBody(vm, cmd)
+                        if (open == c.cmd) CategoryBody(vm, c.cmd)
                     }
                 }
             }
         }
+        item { Spacer(Modifier.height(20.dp)) }
     }
 }
 
@@ -109,16 +192,16 @@ private fun CategoryBody(vm: AppViewModel, cmd: Int) {
         try {
             val j = vm.router { call(cmd) }
             if (j.has("success") && !j.optBoolean("success") && j.optString("message").isNotBlank()) {
-                error = "Router: ${j.optString("message")}"
+                error = "Not available on this router (${j.optString("message")})"
             } else rows = flatten(j).filter { (k, v) -> k !in setOf("success", "cmd") && v.isNotBlank() }
         } catch (e: Exception) { error = AppViewModel.friendly(e) }
     }
-    HorizontalDivider()
-    Column(Modifier.padding(16.dp)) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
-            error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
+            error != null -> Text(error!!, color = Poor, style = MaterialTheme.typography.bodySmall)
             rows == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-            rows!!.isEmpty() -> Text("Data naha (feature eka off wenna puluwan)")
+            rows!!.isEmpty() -> Text("Nothing configured here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> rows!!.forEach { (k, v) -> InfoRow(prettyKey(k), v) }
         }
     }
@@ -136,15 +219,18 @@ private fun prettyKey(k: String) = k.replace('_', ' ')
     .replaceFirstChar { it.uppercase() }
 
 @SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WebPanelScreen(vm: AppViewModel, onBack: () -> Unit) {
     var web by remember { mutableStateOf<WebView?>(null) }
     BackHandler { if (web?.canGoBack() == true) web?.goBack() else onBack() }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Web admin") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        GradientHeader(
+            title = "Web admin",
+            subtitle = "http://${vm.api.host}",
+            colors = Gradients.More,
+            navigation = {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White) }
+            },
         )
         AndroidView(
             modifier = Modifier.fillMaxSize(),

@@ -24,7 +24,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var loginError by mutableStateOf<String?>(null)
         private set
 
-    /** Screen walata pennanna podi messages (snackbar). */
+    /** Short message shown in a snackbar. */
     var toast by mutableStateOf<String?>(null)
 
     private var lastUser = ""
@@ -67,7 +67,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Router API call ekak run karanawa. Session eka expire unoth ekaparak auto re-login karanawa.
+     * Runs a router API call. If the session has expired, signs in again once and retries.
      */
     suspend fun <T> router(block: suspend RouterApi.() -> T): T {
         return try {
@@ -79,7 +79,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** UI eken background action ekak run karala result eka toast ekak widiyata pennanawa. */
+    /** Runs a background action from the UI and shows the result in a snackbar. */
     fun action(success: String? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
@@ -93,9 +93,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         fun friendly(e: Throwable): String = when (e) {
-            is java.net.SocketTimeoutException -> "Router eka respond karanne naha (timeout)."
+            is java.net.SocketTimeoutException -> "The router is not responding. Please try again."
             is java.net.ConnectException, is java.net.UnknownHostException, is java.net.NoRouteToHostException ->
-                "Router ekata connect wenna ba. Phone eka router Wi-Fi ekata connect welada?"
+                "Can't reach the router. Make sure this phone is connected to the router's Wi-Fi."
             else -> e.message ?: e.javaClass.simpleName
         }
     }

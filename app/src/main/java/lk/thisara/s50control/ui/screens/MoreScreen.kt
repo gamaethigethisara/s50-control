@@ -6,29 +6,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CellTower
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.RestartAlt
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,27 +35,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.ConfirmDialog
-import lk.thisara.s50control.ui.SectionCard
+import lk.thisara.s50control.ui.GradientHeader
+import lk.thisara.s50control.ui.SettingRow
+import lk.thisara.s50control.ui.theme.Amber
+import lk.thisara.s50control.ui.theme.Emerald
+import lk.thisara.s50control.ui.theme.Gradients
+import lk.thisara.s50control.ui.theme.Indigo
+import lk.thisara.s50control.ui.theme.Rose
+import lk.thisara.s50control.ui.theme.Sky
+import lk.thisara.s50control.ui.theme.Slate
+import lk.thisara.s50control.ui.theme.Teal
+
+private data class Mode(val value: String, val title: String, val subtitle: String)
 
 private val networkModes = listOf(
-    "6" to "Auto (4G/3G/2G)",
-    "24" to "4G / 3G",
-    "3" to "4G Only",
-    "11" to "3G Only",
-    "10" to "2G Only",
+    Mode("6", "Automatic", "Best available: 4G, 3G or 2G"),
+    Mode("24", "4G / 3G", "Prefer 4G, fall back to 3G"),
+    Mode("3", "4G only", "Fastest; no fallback"),
+    Mode("11", "3G only", "WCDMA"),
+    Mode("10", "2G only", "GSM, for calls and SMS"),
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(vm: AppViewModel, nav: NavController) {
     var mode by remember { mutableStateOf<String?>(null) }
     var pendingMode by remember { mutableStateOf<String?>(null) }
     var upnp by remember { mutableStateOf<Boolean?>(null) }
     var confirmReboot by remember { mutableStateOf(false) }
+    var confirmLogout by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         runCatching { mode = vm.router { networkMode() }.optString("networkMode") }
@@ -67,75 +78,83 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("More") })
-        Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        GradientHeader(
+            title = "Settings",
+            subtitle = "Signed in as ${vm.prefs.username} • ${vm.api.host}",
+            colors = Gradients.More,
+        )
 
-            SectionCard("Network mode", Icons.Default.CellTower) {
-                networkModes.forEach { (value, label) ->
-                    Row(
-                        Modifier.fillMaxWidth().selectable(selected = mode == value, onClick = { if (mode != value) pendingMode = value }),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = mode == value, onClick = { if (mode != value) pendingMode = value })
-                        Text(label)
+        AppCard("Network mode", Icons.Outlined.CellTower, Indigo) {
+            networkModes.forEach { m ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .selectable(selected = mode == m.value, onClick = { if (mode != m.value) pendingMode = m.value })
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = mode == m.value, onClick = null,
+                        colors = RadioButtonDefaults.colors(selectedColor = Indigo))
+                    Spacer(Modifier.padding(6.dp))
+                    Column {
+                        Text(m.title, fontWeight = if (mode == m.value) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(m.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-
-            SectionCard("Security", Icons.Default.Security) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("UPnP")
-                        Text("Games / apps walata auto port open karanna. Ona nathnam OFF thiyanna.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(upnp == true, { on ->
-                        vm.action(if (on) "UPnP ON" else "UPnP OFF") { vm.router { setUpnp(on) }; upnp = on }
-                    }, enabled = upnp != null)
-                }
-            }
-
-            SectionCard("Advanced", Icons.Default.Settings) {
-                ListItem(
-                    headlineContent = { Text("All router settings (view)") },
-                    supportingContent = { Text("APN, firewall, DHCP, VPN, TR069, logs…") },
-                    leadingContent = { Icon(Icons.Default.Build, null) },
-                    trailingContent = { Icon(Icons.Default.ChevronRight, null) },
-                    modifier = Modifier.selectable(false, onClick = { nav.navigate("advanced") }),
-                )
-                ListItem(
-                    headlineContent = { Text("Full web admin panel") },
-                    supportingContent = { Text("Router eke original page eka - okkoma settings wenas karanna") },
-                    leadingContent = { Icon(Icons.Default.Public, null) },
-                    trailingContent = { Icon(Icons.Default.ChevronRight, null) },
-                    modifier = Modifier.selectable(false, onClick = { nav.navigate("web") }),
-                )
-            }
-
-            SectionCard("Device", Icons.Default.RestartAlt) {
-                Button(onClick = { confirmReboot = true }, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
-                    Icon(Icons.Default.RestartAlt, null); Text("  Reboot router")
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = { vm.logout() }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.AutoMirrored.Filled.Logout, null); Text("  Logout")
-                }
-            }
-            Spacer(Modifier.height(16.dp))
         }
+
+        AppCard("Security", Icons.Outlined.Security, Emerald) {
+            SettingRow(Icons.Outlined.Hub, Emerald, "UPnP",
+                "Lets games and apps open ports automatically. Keep it off unless you need it.",
+                trailing = {
+                    Switch(upnp == true, { on ->
+                        vm.action(if (on) "UPnP turned on" else "UPnP turned off") { vm.router { setUpnp(on) }; upnp = on }
+                    }, enabled = upnp != null, colors = SwitchDefaults.colors(checkedTrackColor = Emerald))
+                })
+        }
+
+        AppCard("Advanced", Icons.Outlined.Tune, Sky) {
+            SettingRow(Icons.Outlined.Settings, Sky, "All router settings",
+                "View APN, firewall, DHCP, VPN, logs and more",
+                onClick = { nav.navigate("advanced") },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+            SettingRow(Icons.Outlined.Public, Teal, "Web admin panel",
+                "Open the router's full web interface",
+                onClick = { nav.navigate("web") },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+        }
+
+        AppCard("Device", Icons.Outlined.RestartAlt, Rose) {
+            SettingRow(Icons.Outlined.RestartAlt, Amber, "Restart router",
+                "Internet and Wi-Fi will be down for 1–2 minutes",
+                onClick = { confirmReboot = true },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+            SettingRow(Icons.AutoMirrored.Outlined.Logout, Rose, "Sign out",
+                "Forget the saved password on this phone",
+                onClick = { confirmLogout = true })
+        }
+
+        Text(
+            "S50 Control 1.1",
+            style = MaterialTheme.typography.labelSmall,
+            color = Slate,
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+        )
+        Spacer(Modifier.height(8.dp))
     }
 
     pendingMode?.let { m ->
+        val target = networkModes.first { it.value == m }
         ConfirmDialog(
-            "Network mode wenas karannada?",
-            "${networkModes.first { it.first == m }.second} ta maru wenawa. Internet eka podi welawakata disconnect wenawa.",
-            "Change",
+            "Switch to ${target.title}?",
+            "The mobile connection will reconnect, so the internet will drop for a short time.",
+            "Switch",
+            icon = Icons.Outlined.CellTower,
             onConfirm = {
-                vm.action("Network mode eka wenas kala") {
+                vm.action("Network mode changed to ${target.title}") {
                     val r = vm.router { setNetworkMode(m) }
-                    if (!r.optBoolean("success", true) && r.optString("message") != "0") error("Router eka reject kala")
+                    if (!r.optBoolean("success", true) && r.optString("message") != "0") error("The router rejected the change")
                     mode = m
                 }
             },
@@ -145,11 +164,24 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
 
     if (confirmReboot) {
         ConfirmDialog(
-            "Router eka reboot karannada?",
-            "Internet saha Wi-Fi winadi 1-2 kata nathi wenawa. Xray auto-start ON nam eka ayeth patan gannawa.",
-            "Reboot",
-            onConfirm = { vm.action("Reboot wenawa… winadi 2kin ayeth login wenna") { vm.router { reboot() } } },
+            "Restart the router?",
+            "Internet and Wi-Fi will be unavailable for 1–2 minutes. If VPN start-on-boot is on, it will reconnect automatically.",
+            "Restart",
+            icon = Icons.Outlined.RestartAlt,
+            destructive = true,
+            onConfirm = { vm.action("Restarting… sign in again in about 2 minutes") { vm.router { reboot() } } },
             onDismiss = { confirmReboot = false },
+        )
+    }
+
+    if (confirmLogout) {
+        ConfirmDialog(
+            "Sign out?",
+            "You will need to enter the router password again next time.",
+            "Sign out",
+            icon = Icons.AutoMirrored.Outlined.Logout,
+            onConfirm = { vm.logout() },
+            onDismiss = { confirmLogout = false },
         )
     }
 }

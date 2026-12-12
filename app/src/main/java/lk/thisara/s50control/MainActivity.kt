@@ -1,19 +1,26 @@
 package lk.thisara.s50control
 
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Sms
-import androidx.compose.material.icons.filled.VpnLock
-import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,7 +30,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -39,12 +49,18 @@ import lk.thisara.s50control.ui.screens.MoreScreen
 import lk.thisara.s50control.ui.screens.WebPanelScreen
 import lk.thisara.s50control.ui.screens.WifiScreen
 import lk.thisara.s50control.ui.screens.XrayScreen
+import lk.thisara.s50control.ui.theme.Indigo
+import lk.thisara.s50control.ui.theme.Orange
 import lk.thisara.s50control.ui.theme.S50Theme
+import lk.thisara.s50control.ui.theme.Slate
+import lk.thisara.s50control.ui.theme.Teal
+import lk.thisara.s50control.ui.theme.Violet
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Light status-bar icons, since every screen starts with a coloured header.
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT))
         setContent {
             S50Theme {
                 val vm: AppViewModel = viewModel()
@@ -54,14 +70,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val color: Color)
 
 private val tabs = listOf(
-    Tab("home", "Home", Icons.Default.Home),
-    Tab("wifi", "Wi-Fi", Icons.Default.Wifi),
-    Tab("xray", "Xray", Icons.Default.VpnLock),
-    Tab("messages", "SMS/USSD", Icons.Default.Sms),
-    Tab("more", "More", Icons.Default.Menu),
+    Tab("home", "Home", Icons.Outlined.Dashboard, Indigo),
+    Tab("wifi", "Wi-Fi", Icons.Outlined.Wifi, Teal),
+    Tab("xray", "VPN", Icons.Outlined.Shield, Violet),
+    Tab("messages", "Messages", Icons.Outlined.Forum, Orange),
+    Tab("more", "Settings", Icons.Outlined.Settings, Slate),
 )
 
 @Composable
@@ -79,13 +95,17 @@ private fun MainShell(vm: AppViewModel) {
     val current = backStack?.destination?.route
 
     Scaffold(
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (tabs.any { it.route == current }) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
                     tabs.forEach { t ->
+                        val selected = current == t.route
                         NavigationBarItem(
-                            selected = current == t.route,
+                            selected = selected,
                             onClick = {
                                 nav.navigate(t.route) {
                                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -94,7 +114,12 @@ private fun MainShell(vm: AppViewModel) {
                                 }
                             },
                             icon = { Icon(t.icon, t.label) },
-                            label = { Text(t.label) },
+                            label = { Text(t.label, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = t.color,
+                                selectedTextColor = t.color,
+                                indicatorColor = t.color.copy(alpha = 0.14f),
+                            ),
                         )
                     }
                 }
@@ -112,3 +137,4 @@ private fun MainShell(vm: AppViewModel) {
         }
     }
 }
+

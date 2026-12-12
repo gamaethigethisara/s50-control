@@ -1,31 +1,107 @@
 package lk.thisara.s50control.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-val Good = Color(0xFF2E7D32)
-val Fair = Color(0xFFF9A825)
-val Poor = Color(0xFFC62828)
+// Brand palette
+val Indigo = Color(0xFF4F46E5)
+val IndigoDark = Color(0xFF3730A3)
+val Sky = Color(0xFF0EA5E9)
+val Teal = Color(0xFF0D9488)
+val Emerald = Color(0xFF10B981)
+val Violet = Color(0xFF7C3AED)
+val Fuchsia = Color(0xFFC026D3)
+val Amber = Color(0xFFF59E0B)
+val Orange = Color(0xFFF97316)
+val Rose = Color(0xFFE11D48)
+val Slate = Color(0xFF475569)
 
-private val Light = lightColorScheme(primary = Color(0xFF1565C0), secondary = Color(0xFF00897B))
-private val Dark = darkColorScheme(primary = Color(0xFF90CAF9), secondary = Color(0xFF80CBC4))
+// Signal quality
+val Good = Color(0xFF16A34A)
+val Fair = Color(0xFFF59E0B)
+val Poor = Color(0xFFDC2626)
+
+/** Gradient used for each section header. */
+object Gradients {
+    val Home = listOf(Indigo, Sky)
+    val Wifi = listOf(Teal, Sky)
+    val Xray = listOf(Violet, Fuchsia)
+    val Messages = listOf(Orange, Rose)
+    val More = listOf(Slate, Indigo)
+    val Login = listOf(IndigoDark, Indigo, Sky)
+}
+
+private val LightColors = lightColorScheme(
+    primary = Indigo,
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE0E7FF),
+    onPrimaryContainer = Color(0xFF1E1B4B),
+    secondary = Teal,
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCCFBF1),
+    tertiary = Violet,
+    error = Rose,
+    background = Color(0xFFF4F6FB),
+    onBackground = Color(0xFF0F172A),
+    surface = Color.White,
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFEEF2F7),
+    onSurfaceVariant = Color(0xFF64748B),
+    outline = Color(0xFFCBD5E1),
+    outlineVariant = Color(0xFFE2E8F0),
+)
+
+private val DarkColors = darkColorScheme(
+    primary = Color(0xFF818CF8),
+    onPrimary = Color(0xFF1E1B4B),
+    primaryContainer = Color(0xFF312E81),
+    onPrimaryContainer = Color(0xFFE0E7FF),
+    secondary = Color(0xFF2DD4BF),
+    secondaryContainer = Color(0xFF134E4A),
+    tertiary = Color(0xFFA78BFA),
+    error = Color(0xFFFB7185),
+    background = Color(0xFF0B1120),
+    onBackground = Color(0xFFE2E8F0),
+    surface = Color(0xFF111827),
+    onSurface = Color(0xFFE2E8F0),
+    surfaceVariant = Color(0xFF1F2937),
+    onSurfaceVariant = Color(0xFF94A3B8),
+    outline = Color(0xFF334155),
+    outlineVariant = Color(0xFF1F2937),
+)
+
+private val AppTypography = Typography().let { t ->
+    t.copy(
+        headlineMedium = t.headlineMedium.copy(fontWeight = FontWeight.Bold),
+        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        labelSmall = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp),
+    )
+}
+
+private val AppShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+)
 
 @Composable
 fun S50Theme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
-        dark -> Dark
-        else -> Light
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        typography = AppTypography,
+        shapes = AppShapes,
+        content = content,
+    )
 }

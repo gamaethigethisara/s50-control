@@ -8,9 +8,9 @@ import java.net.URL
 import java.net.URLEncoder
 
 /**
- * Router eke port 90 eke thiyena "Xray Control" plugin eka (MrRaviya v1.1).
- * API eka: GET http://<host>:90/cgi-bin/control?action=<action>[&token=s50]
- * Write actions walata panel eka "token=s50" yawanawa.
+ * The "Xray Control" plugin served on port 90 of the router (MrRaviya v1.1).
+ * API: GET http://<host>:90/cgi-bin/control?action=<action>[&token=s50]
+ * The panel sends "token=s50" with every write action.
  */
 class XrayApi(var host: String = "192.168.8.1", var port: Int = 90) {
 
@@ -77,7 +77,7 @@ class XrayApi(var host: String = "192.168.8.1", var port: Int = 90) {
     suspend fun selectProfile(id: String) = get("$base?action=profile_select&id=${enc(id)}&token=$token")
     suspend fun deleteProfile(id: String) = get("$base?action=profile_delete&id=${enc(id)}&token=$token")
 
-    /** vmess:// / vless:// link ekak aluth profile ekak widiyata add karala apply karanawa. */
+    /** Adds a vmess:// or vless:// link as a new profile and applies it. */
     suspend fun apply(name: String, link: String) =
         request("$base?action=apply&token=$token&name=${enc(name)}", "POST", link)
 

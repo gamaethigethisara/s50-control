@@ -15,20 +15,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DataUsage
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.NetworkCell
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.CellTower
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Laptop
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,16 +50,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import lk.thisara.s50control.data.Client
+import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.EmptyState
+import lk.thisara.s50control.ui.ErrorBanner
+import lk.thisara.s50control.ui.GradientHeader
+import lk.thisara.s50control.ui.HeaderStat
+import lk.thisara.s50control.ui.IconBubble
 import lk.thisara.s50control.ui.InfoRow
-import lk.thisara.s50control.ui.SectionCard
+import lk.thisara.s50control.ui.StatTile
+import lk.thisara.s50control.ui.StatusPill
 import lk.thisara.s50control.ui.formatBytes
+import lk.thisara.s50control.ui.theme.Amber
+import lk.thisara.s50control.ui.theme.Emerald
 import lk.thisara.s50control.ui.theme.Fair
 import lk.thisara.s50control.ui.theme.Good
+import lk.thisara.s50control.ui.theme.Gradients
+import lk.thisara.s50control.ui.theme.Indigo
 import lk.thisara.s50control.ui.theme.Poor
+import lk.thisara.s50control.ui.theme.Sky
+import lk.thisara.s50control.ui.theme.Teal
+import lk.thisara.s50control.ui.theme.Violet
 import org.json.JSONObject
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     var signal by remember { mutableStateOf<JSONObject?>(null) }
@@ -64,7 +83,7 @@ fun HomeScreen(vm: AppViewModel) {
     var tick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(tick) {
-        // Device info eka ekaparai; signal saha clients har 5 secondsakata.
+        // Device details are loaded once; live values refresh every 5 seconds.
         if (dev == null) runCatching { vm.router { deviceInfo() } }.onSuccess { dev = it }
         while (true) {
             try {
@@ -79,50 +98,45 @@ fun HomeScreen(vm: AppViewModel) {
         }
     }
 
-    Column(Modifier.fillMaxSize()) {
-        TopAppBar(
-            title = { Text("Dashboard") },
-            actions = { IconButton(onClick = { tick++ }) { Icon(Icons.Default.Refresh, "Refresh") } },
-        )
-        if (signal == null && error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        LazyColumn(Modifier.fillMaxSize()) {
-            error?.let { item { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) } }
-            signal?.let { s -> item { SignalCard(s) } }
-            sys?.let { s -> item { InternetCard(s, signal) } }
-            item {
-                SectionCard("Connected devices (${clients.size})", Icons.Default.Devices) {
-                    if (clients.isEmpty()) Text("Devices naha", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    clients.forEach { c ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.PhoneAndroid, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.secondary)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(c.name, fontWeight = FontWeight.Medium)
-                                Text("${c.ip}  •  ${c.mac.uppercase()}", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text(c.iface.uppercase(), style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
+    val connected = sys?.optString("connectStatus") == "connect"
+    val s = signal
+
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            GradientHeader(
+                title = s?.optString("network_operator")?.ifBlank { null } ?: "S50 Router",
+                subtitle = dev?.optString("real_device")?.let { "$it • ${s?.optString("network_type_str") ?: ""}" }
+                    ?: "Loading…",
+                colors = Gradients.Home,
+                actions = {
+                    IconButton(onClick = { tick++ }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = Color.White) }
+                },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusPill(if (connected) "Online" else if (sys == null) "Checking…" else "Offline",
+                        if (connected) Good else Poor, onGradient = true)
+                    Spacer(Modifier.width(10.dp))
+                    SignalBars(s?.optString("signal_lvl")?.toIntOrNull() ?: 0)
+                }
+                Spacer(Modifier.height(14.dp))
+                val rx = sys?.optString("wanRxBytes")?.toDoubleOrNull() ?: 0.0
+                val tx = sys?.optString("wanTxBytes")?.toDoubleOrNull() ?: 0.0
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HeaderStat("Downloaded", formatBytes(rx), Modifier.weight(1f))
+                    HeaderStat("Uploaded", formatBytes(tx), Modifier.weight(1f))
+                    HeaderStat("Devices", clients.size.toString(), Modifier.weight(1f))
                 }
             }
-            dev?.let { d ->
-                item {
-                    SectionCard("Device", Icons.Default.Info) {
-                        InfoRow("Model", d.optString("board_type"))
-                        InfoRow("Firmware", d.optString("real_fwversion"))
-                        InfoRow("Modem firmware", d.optString("module_softver"))
-                        InfoRow("Hardware", d.optString("hwversion"))
-                        InfoRow("Serial", d.optString("device_sn"))
-                        InfoRow("IMEI", d.optString("module_imei"))
-                        InfoRow("ICCID", d.optString("ICCID"))
-                        InfoRow("Linux", d.optString("system_version"))
-                        InfoRow("Free memory", d.optString("memoryFree"))
-                    }
-                }
-            }
-            item { Spacer(Modifier.height(16.dp)) }
         }
+
+        if (s == null && error == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp)) }
+        error?.let { item { ErrorBanner(it) } }
+
+        s?.let { item { SignalCard(it) } }
+        sys?.let { item { InternetCard(it) } }
+        item { DevicesCard(clients) }
+        dev?.let { item { DeviceCard(it) } }
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -130,62 +144,109 @@ fun HomeScreen(vm: AppViewModel) {
 private fun SignalCard(s: JSONObject) {
     val rsrp = s.optString("RSRP").toIntOrNull()
     val sinr = s.optString("SINR").toIntOrNull()
-    val lvl = s.optString("signal_lvl").toIntOrNull() ?: 0
-    SectionCard("Mobile network", Icons.Default.NetworkCell) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SignalBars(lvl)
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Text(s.optString("network_operator").ifBlank { "No operator" },
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("${s.optString("network_type_str")}  •  Band ${s.optString("currentband")}  •  ${s.optString("bandwidth")} MHz",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    val rsrq = s.optString("RSRQ").toIntOrNull()
+    AppCard("Mobile signal", Icons.Outlined.CellTower, Indigo,
+        trailing = { StatusPill(quality(rsrp, sinr).first, quality(rsrp, sinr).second) }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("RSRP", "${rsrp ?: "—"} dBm", Icons.Outlined.SignalCellularAlt, rsrpColor(rsrp) ?: Indigo, Modifier.weight(1f))
+            StatTile("SINR", "${sinr ?: "—"} dB", Icons.Outlined.Speed, sinrColor(sinr) ?: Indigo, Modifier.weight(1f))
+            StatTile("RSRQ", "${rsrq ?: "—"} dB", Icons.Outlined.SignalCellularAlt, rsrqColor(rsrq) ?: Indigo, Modifier.weight(1f))
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Metric("RSRP", "${rsrp ?: "-"} dBm", rsrpColor(rsrp))
-            Metric("SINR", "${sinr ?: "-"} dB", sinrColor(sinr))
-            Metric("RSRQ", "${s.optString("RSRQ")} dB", null)
-            Metric("RSSI", "${s.optString("RSSI")} dBm", null)
+        MeterRow("Signal strength", rsrp, -120, -70, rsrpColor(rsrp) ?: Indigo)
+        MeterRow("Signal quality", sinr, -5, 25, sinrColor(sinr) ?: Indigo)
+        Spacer(Modifier.height(6.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(6.dp))
+        InfoRow("Network", s.optString("network_type_str"))
+        InfoRow("Band", "B${s.optString("currentband").replace("-", " + B")}  •  ${s.optString("bandwidth")} MHz")
+        InfoRow("Cell ID / PCI", "${s.optString("CELL_ID")} / ${s.optString("PCI")}")
+        InfoRow("eNodeB ID", s.optString("ENODEBID"))
+        InfoRow("EARFCN", s.optString("FREQ"))
+        InfoRow("RSSI", "${s.optString("RSSI")} dBm")
+        if (s.optString("ca_state") == "1") {
+            InfoRow("Carrier aggregation", "Active • PCI ${s.optString("ca_pci")} • ${s.optString("ca_rsrp")} dBm")
+        }
+    }
+}
+
+@Composable
+private fun InternetCard(sys: JSONObject) {
+    val uptime = sys.optString("uptime").substringAfter("up ").substringBefore(",").trim()
+    AppCard("Internet", Icons.Outlined.Language, Teal) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("Public WAN IP", sys.optString("wanIP").ifBlank { "—" }, Icons.Outlined.Public, Teal, Modifier.weight(1.4f))
+            StatTile("Uptime", uptime.ifBlank { "—" }, Icons.Outlined.Schedule, Amber, Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        InfoRow("Cell ID / PCI", "${s.optString("CELL_ID")} / ${s.optString("PCI")}")
-        InfoRow("eNodeB", s.optString("ENODEBID"))
-        InfoRow("EARFCN", s.optString("FREQ"))
-        if (s.optString("ca_state") == "1") {
-            InfoRow("Carrier Aggregation", "ON  (PCI ${s.optString("ca_pci")}, RSRP ${s.optString("ca_rsrp")})")
+        val rx = sys.optString("wanRxBytes").toDoubleOrNull() ?: 0.0
+        val tx = sys.optString("wanTxBytes").toDoubleOrNull() ?: 0.0
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("Downloaded", formatBytes(rx), Icons.Outlined.Download, Sky, Modifier.weight(1f))
+            StatTile("Uploaded", formatBytes(tx), Icons.Outlined.Upload, Violet, Modifier.weight(1f))
         }
-    }
-}
-
-@Composable
-private fun InternetCard(sys: JSONObject, signal: JSONObject?) {
-    val rx = sys.optString("wanRxBytes").toDoubleOrNull() ?: 0.0
-    val tx = sys.optString("wanTxBytes").toDoubleOrNull() ?: 0.0
-    SectionCard("Internet", Icons.Default.Language) {
-        InfoRow("Status", if (sys.optString("connectStatus") == "connect") "Connected ✅" else "Disconnected ❌")
-        InfoRow("WAN IP", sys.optString("wanIP"))
-        InfoRow("DNS", listOf(sys.optString("wanDNS"), sys.optString("wanDNS_2")).filter { it.isNotBlank() }.joinToString(", "))
-        InfoRow("Uptime", sys.optString("uptime").substringAfter("up ").substringBefore(",").trim())
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.DataUsage, null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(8.dp))
-            Text("⬇ ${formatBytes(rx)}    ⬆ ${formatBytes(tx)}", fontWeight = FontWeight.Medium)
-        }
-        signal?.optString("max_dl_qam")?.takeIf { it.isNotBlank() }?.let {
-            Text("Modulation: DL $it / UL ${signal.optString("max_ul_qam")}",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        InfoRow("Primary DNS", sys.optString("wanDNS"))
+        InfoRow("Secondary DNS", sys.optString("wanDNS_2"))
+    }
+}
+
+@Composable
+private fun DevicesCard(clients: List<Client>) {
+    AppCard("Connected devices", Icons.Outlined.Devices, Emerald,
+        trailing = { StatusPill("${clients.size} online", Emerald) }) {
+        if (clients.isEmpty()) EmptyState(Icons.Outlined.Devices, "No devices connected")
+        clients.forEachIndexed { i, c ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val phone = c.name.contains("phone", true) || c.name.contains("pixel", true) ||
+                    c.name.contains("android", true) || c.name.contains("galaxy", true) || c.name.contains("iphone", true)
+                IconBubble(if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Laptop, Emerald, 40)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(c.name, fontWeight = FontWeight.SemiBold)
+                    Text(c.ip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(c.mac.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                StatusPill(if (c.iface.equals("wlan", true)) "Wi-Fi" else c.iface.uppercase().ifBlank { "LAN" }, Teal)
+            }
         }
     }
 }
 
 @Composable
-private fun Metric(label: String, value: String, color: Color?) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontWeight = FontWeight.Bold, color = color ?: MaterialTheme.colorScheme.onSurface)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun DeviceCard(d: JSONObject) {
+    AppCard("Router details", Icons.Outlined.Info, Violet) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatTile("CPU", "${d.optString("cpu_usage").ifBlank { "—" }}%", Icons.Outlined.Speed, Violet, Modifier.weight(1f))
+            StatTile("Free RAM", d.optString("memoryFree").ifBlank { "—" }, Icons.Outlined.Memory, Sky, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        InfoRow("Model", d.optString("board_type"))
+        InfoRow("Firmware", d.optString("real_fwversion"))
+        InfoRow("Modem firmware", d.optString("module_softver"))
+        InfoRow("Hardware", d.optString("hwversion"))
+        InfoRow("Serial number", d.optString("device_sn"))
+        InfoRow("IMEI", d.optString("module_imei"))
+        InfoRow("ICCID", d.optString("ICCID"))
+        InfoRow("Operating system", d.optString("system_version"))
+        InfoRow("Build date", d.optString("build_date").replace("_", " "))
+    }
+}
+
+@Composable
+private fun MeterRow(label: String, value: Int?, min: Int, max: Int, color: Color) {
+    val fraction = if (value == null) 0f else ((value - min).toFloat() / (max - min)).coerceIn(0.03f, 1f)
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Row {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f))
+            Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = color)
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(color.copy(alpha = 0.15f))) {
+            Box(Modifier.fillMaxWidth(fraction).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
+        }
     }
 }
 
@@ -194,11 +255,21 @@ private fun SignalBars(level: Int) {
     Row(verticalAlignment = Alignment.Bottom) {
         for (i in 1..5) {
             Box(
-                Modifier.padding(horizontal = 2.dp).width(7.dp).height((8 + i * 7).dp)
+                Modifier.padding(horizontal = 1.5.dp).width(5.dp).height((6 + i * 4).dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(if (i <= level) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                    .background(if (i <= level) Color.White else Color.White.copy(alpha = 0.3f))
             )
         }
+    }
+}
+
+private fun quality(rsrp: Int?, sinr: Int?): Pair<String, Color> {
+    if (rsrp == null) return "Unknown" to Fair
+    return when {
+        rsrp >= -85 && (sinr ?: 0) >= 13 -> "Excellent" to Good
+        rsrp >= -95 && (sinr ?: 0) >= 5 -> "Good" to Good
+        rsrp >= -105 -> "Fair" to Fair
+        else -> "Weak" to Poor
     }
 }
 
@@ -215,3 +286,11 @@ private fun sinrColor(v: Int?) = when {
     v >= 0 -> Fair
     else -> Poor
 }
+
+private fun rsrqColor(v: Int?) = when {
+    v == null -> null
+    v >= -10 -> Good
+    v >= -15 -> Fair
+    else -> Poor
+}
+

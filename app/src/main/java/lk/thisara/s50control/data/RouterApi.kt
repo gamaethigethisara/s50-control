@@ -13,10 +13,10 @@ import java.security.MessageDigest
 /**
  * ZLT S50 web API client.
  *
- * Router eke okkoma web UI calls yanne ekama endpoint ekakata:
+ * Every call made by the router web UI goes to a single endpoint:
  *   POST http://<host>/cgi-bin/http.cgi   body = JSON { cmd, method: "GET"|"POST", sessionId, ... }
  *
- * Login flow (router eke login.js eken):
+ * Sign-in flow (from the router's login.js):
  *   1. {cmd:232, method:"GET", sessionId:""}            -> { token }
  *   2. {cmd:100, method:"POST", username, passwd: sha256(token + password)} -> { sessionId }
  */
@@ -123,7 +123,7 @@ class RouterApi(var host: String = "192.168.8.1") {
 
     // ---------- Write ----------
 
-    /** band = 24 or 5. Router eka Wi-Fi restart karana nisa connect wela thiyena devices disconnect wenawa. */
+    /** band = 24 or 5. The router restarts Wi-Fi, so connected devices drop briefly. */
     suspend fun saveWifi(band: Int, ssid: String, key: String, enabled: Boolean, broadcast: Boolean,
                          authType: String, cipher: String): JSONObject {
         val cmd = if (band == 5) Cmd.WIRELESS5G_CONFIG else Cmd.WIRELESS_CONFIG
@@ -152,8 +152,8 @@ class RouterApi(var host: String = "192.168.8.1") {
 
     suspend fun smsList(page: Int = 1): List<Sms> {
         val resp = call(Cmd.SMS_INFO, "GET", mapOf("page_num" to page, "subcmd" to 0))
-        // Response eke SMS list eka thiyena field eka firmware anuwa wenas wenna puluwan,
-        // ehema nisa paluwena JSONArray eka hoyagannawa.
+        // The field holding the SMS list can differ between firmware builds,
+        // so use the first JSON array in the response.
         val arr = findFirstArray(resp) ?: return emptyList()
         return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -175,7 +175,7 @@ class RouterApi(var host: String = "192.168.8.1") {
 
     // ---------- USSD ----------
 
-    /** USSD code ekak yawala router eken reply eka ena kan (max ~20s) balan inna. */
+    /** Sends a USSD code and waits (up to ~20 s) for the network's reply. */
     suspend fun ussd(code: String): String {
         val r = call(Cmd.USSD_SEND, "POST", mapOf("subcmd" to "0", "ussd_code" to code), timeoutMs = 15_000)
         if (r.optString("message") != "0" && !r.optBoolean("success", false)) {
@@ -190,7 +190,7 @@ class RouterApi(var host: String = "192.168.8.1") {
             }
             var text = res.firstString("ussd_str", "content", "ussd_content", "result", "reply", "data")
             if (text.isBlank()) {
-                // Field name eka danne naha nam, meta fields hara anith text field eka gannawa.
+                // Unknown field name: take the first text field that is not metadata.
                 val skip = setOf("success", "cmd", "message", "need_reply", "sessionId")
                 text = res.keys().asSequence().filter { it !in skip }
                     .map { res.optString(it) }.firstOrNull { it.length > 3 } ?: ""
@@ -210,7 +210,7 @@ class RouterApi(var host: String = "192.168.8.1") {
 
         fun b64Decode(s: String): String = String(Base64.decode(s, Base64.DEFAULT))
 
-        /** Base64 nam decode karanawa, nathnam text eka ehemama denawa. */
+        /** Decodes Base64 text; returns the input unchanged if it is not Base64. */
         fun tryB64Decode(s: String): String {
             if (s.isBlank() || !Regex("^[A-Za-z0-9+/=\\s]+$").matches(s) || s.length % 4 != 0) return s
             return runCatching {
@@ -242,7 +242,7 @@ data class Client(val name: String, val ip: String, val mac: String, val iface: 
 
 data class Sms(val index: String, val phone: String, val content: String, val date: String, val unread: Boolean)
 
-/** Router eke main.js eke RequestCmd numbers. */
+/** RequestCmd numbers from the router's main.js. */
 object Cmd {
     const val SYS_INFO = 0
     const val WIRELESS_CONFIG = 2
