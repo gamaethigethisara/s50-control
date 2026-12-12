@@ -60,7 +60,7 @@ import lk.thisara.s50control.ui.IconBubble
 import lk.thisara.s50control.ui.InfoRow
 import lk.thisara.s50control.ui.StatTile
 import lk.thisara.s50control.ui.StatusPill
-import lk.thisara.s50control.ui.formatBytes
+import lk.thisara.s50control.ui.routerMb
 import lk.thisara.s50control.ui.theme.Amber
 import lk.thisara.s50control.ui.theme.Emerald
 import lk.thisara.s50control.ui.theme.Fair
@@ -135,7 +135,7 @@ fun HomeScreen(vm: AppViewModel) {
         error?.let { item { ErrorBanner(it) } }
 
         s?.let { item { SignalCard(it) } }
-        sys?.let { item { InternetCard(it) } }
+        sys?.let { item { InternetCard(it, s) } }
         dev?.let { item { HealthCard(Health.from(it)) } }
         item { DevicesCard(clients) }
         item { Spacer(Modifier.height(16.dp)) }
@@ -161,7 +161,7 @@ private fun SignalCard(s: JSONObject) {
 }
 
 @Composable
-private fun InternetCard(sys: JSONObject) {
+private fun InternetCard(sys: JSONObject, signal: JSONObject?) {
     val uptime = sys.optString("uptime").substringAfter("up ").substringBefore(",").trim()
     AppCard("Internet", Icons.Outlined.Language, Teal) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -169,11 +169,12 @@ private fun InternetCard(sys: JSONObject) {
             StatTile("Uptime", uptime.ifBlank { "—" }, Icons.Outlined.Schedule, Amber, Modifier.weight(1f))
         }
         Spacer(Modifier.height(10.dp))
-        val rx = sys.optString("wanRxBytes").toDoubleOrNull() ?: 0.0
-        val tx = sys.optString("wanTxBytes").toDoubleOrNull() ?: 0.0
+        // Same counter the router's web page shows as "this startup" traffic (MB).
+        val dlMb = signal?.optString("flow_dl")?.toDoubleOrNull()
+        val ulMb = signal?.optString("flow_ul")?.toDoubleOrNull()
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("Downloaded", formatBytes(rx), Icons.Outlined.Download, Sky, Modifier.weight(1f))
-            StatTile("Uploaded", formatBytes(tx), Icons.Outlined.Upload, Violet, Modifier.weight(1f))
+            StatTile("Downloaded", routerMb(dlMb), Icons.Outlined.Download, Sky, Modifier.weight(1f))
+            StatTile("Uploaded", routerMb(ulMb), Icons.Outlined.Upload, Violet, Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         InfoRow("Primary DNS", sys.optString("wanDNS"))

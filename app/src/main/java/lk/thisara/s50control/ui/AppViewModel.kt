@@ -71,8 +71,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var speedUp by mutableStateOf<Double?>(null)
         private set
-    val speedDownHistory = mutableStateListOf<Double>()
-    val speedUpHistory = mutableStateListOf<Double>()
     private var lastRx = -1L
     private var lastTx = -1L
     private var lastAt = 0L
@@ -87,8 +85,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val down = (rxBytes - lastRx) * 8 / secs
                 val up = (txBytes - lastTx) * 8 / secs
                 speedDown = down; speedUp = up
-                speedDownHistory.add(down); while (speedDownHistory.size > max) speedDownHistory.removeAt(0)
-                speedUpHistory.add(up); while (speedUpHistory.size > max) speedUpHistory.removeAt(0)
             }
         }
         // A counter that went backwards (router restart or wrap) just restarts the measurement.

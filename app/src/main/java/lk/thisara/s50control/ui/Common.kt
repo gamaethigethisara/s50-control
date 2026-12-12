@@ -287,6 +287,14 @@ fun ConfirmDialog(
     )
 }
 
+/** A router value given in MB, shown the way the router's pages do (1 GB = 1024 MB). */
+fun routerMb(mb: Double?): String = when {
+    mb == null -> "—"
+    mb >= 1024.0 * 1024 -> "%.2f TB".format(mb / (1024.0 * 1024))
+    mb >= 1024 -> "%.2f GB".format(mb / 1024)
+    else -> "%.2f MB".format(mb)
+}
+
 fun formatBytes(bytes: Double): String = when {
     bytes >= 1e9 -> "%.2f GB".format(bytes / 1e9)
     bytes >= 1e6 -> "%.1f MB".format(bytes / 1e6)

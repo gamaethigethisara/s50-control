@@ -61,7 +61,7 @@ import lk.thisara.s50control.ui.HeaderStat
 import lk.thisara.s50control.ui.InfoRow
 import lk.thisara.s50control.ui.StatTile
 import lk.thisara.s50control.ui.StatusPill
-import lk.thisara.s50control.ui.formatBytes
+import lk.thisara.s50control.ui.routerMb
 import lk.thisara.s50control.ui.theme.Amber
 import lk.thisara.s50control.ui.theme.Emerald
 import lk.thisara.s50control.ui.theme.Fair
@@ -74,13 +74,7 @@ import lk.thisara.s50control.ui.theme.Teal
 import lk.thisara.s50control.ui.theme.Violet
 import org.json.JSONObject
 
-/** Router values in MB (as the router reports them) shown as MB or GB. */
-private fun mbText(mb: Double?): String = when {
-    mb == null -> "—"
-    mb >= 1024 * 1024 -> "%.2f TB".format(mb / (1024 * 1024))
-    mb >= 1024 -> "%.2f GB".format(mb / 1024)
-    else -> "%.1f MB".format(mb)
-}
+private fun mbText(mb: Double?): String = routerMb(mb)
 
 private fun withUnit(value: String, unit: String): Double? {
     val v = value.toDoubleOrNull() ?: return null
@@ -153,11 +147,6 @@ fun DataScreen(vm: AppViewModel) {
             Spacer(Modifier.height(8.dp))
             InfoRow("Total", mbText(sessionMb))
             InfoRow("Running for", uptime)
-            sys?.let {
-                InfoRow("WAN bytes received", formatBytes(it.optString("wanRxBytes").toDoubleOrNull() ?: 0.0))
-                InfoRow("WAN bytes sent", formatBytes(it.optString("wanTxBytes").toDoubleOrNull() ?: 0.0))
-                InfoRow("Packets received / sent", "${it.optString("wanRxPackets")} / ${it.optString("wanTxPackets")}")
-            }
             Text("The router resets these counters when it restarts.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp))
