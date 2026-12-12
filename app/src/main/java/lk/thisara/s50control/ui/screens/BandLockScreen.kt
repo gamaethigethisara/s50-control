@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import lk.thisara.s50control.data.BandLocker
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.glassBorder
+import lk.thisara.s50control.ui.glassCardColors
 import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.ui.GradientHeader
 import lk.thisara.s50control.ui.HeaderStat
@@ -232,7 +234,8 @@ fun BandLockScreen(vm: AppViewModel, onBack: () -> Unit) {
         Card(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
             shape = MaterialTheme.shapes.large,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            colors = glassCardColors(),
+                    border = glassBorder(),
         ) {
             Row(
                 Modifier.fillMaxWidth().clickable { toolsOpen = !toolsOpen }.padding(18.dp),

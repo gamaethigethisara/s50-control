@@ -71,6 +71,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import lk.thisara.s50control.data.Cmd
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.glassBorder
+import lk.thisara.s50control.ui.glassCardColors
 import lk.thisara.s50control.ui.GradientHeader
 import lk.thisara.s50control.ui.IconBubble
 import lk.thisara.s50control.ui.InfoRow
@@ -161,8 +163,9 @@ fun AdvancedViewerScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    colors = glassCardColors(),
+                    border = glassBorder(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Column {
                         Row(

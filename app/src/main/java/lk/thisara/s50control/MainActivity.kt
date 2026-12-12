@@ -6,7 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -41,6 +45,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.GlassBackground
+import lk.thisara.s50control.ui.glassBorder
 import lk.thisara.s50control.ui.UpdateDialog
 import lk.thisara.s50control.ui.screens.AdvancedViewerScreen
 import lk.thisara.s50control.ui.screens.BandLockScreen
@@ -98,14 +104,20 @@ private fun MainShell(vm: AppViewModel) {
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination?.route
 
+    GlassBackground {
     Scaffold(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-        containerColor = MaterialTheme.colorScheme.background,
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (tabs.any { it.route == current }) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                NavigationBar(
+                    modifier = Modifier.border(BorderStroke(1.dp, glassBorder().brush), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                    tonalElevation = 0.dp,
+                ) {
                     tabs.forEach { t ->
                         val selected = current == t.route
                         NavigationBarItem(
@@ -141,6 +153,7 @@ private fun MainShell(vm: AppViewModel) {
             composable("web") { WebPanelScreen(vm, onBack = { nav.popBackStack() }) }
             composable("bandlock") { BandLockScreen(vm, onBack = { nav.popBackStack() }) }
         }
+    }
     }
 }
 

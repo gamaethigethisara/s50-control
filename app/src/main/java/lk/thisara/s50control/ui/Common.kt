@@ -1,6 +1,8 @@
 package lk.thisara.s50control.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -101,11 +103,12 @@ fun AppCard(
 ) {
     Card(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 7.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = glassCardColors(),
+        border = glassBorder(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = MaterialTheme.shapes.large,
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.background(glassHighlight()).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) { IconBubble(icon, accent, 36); Spacer(Modifier.width(12.dp)) }
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -122,7 +125,8 @@ fun AppCard(
 fun StatTile(label: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     Card(
         modifier,
-        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.10f)),
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.13f)),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.25f)),
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -139,7 +143,8 @@ fun StatTile(label: String, value: String, icon: ImageVector, color: Color, modi
 @Composable
 fun HeaderStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(MaterialTheme.shapes.medium).background(Color.White.copy(alpha = 0.16f)).padding(12.dp),
+        modifier.clip(MaterialTheme.shapes.medium).background(Color.White.copy(alpha = 0.18f))
+            .border(1.dp, Color.White.copy(alpha = 0.28f), MaterialTheme.shapes.medium).padding(12.dp),
     ) {
         Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)

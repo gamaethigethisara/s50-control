@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import lk.thisara.s50control.data.Sms
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.glassBorder
+import lk.thisara.s50control.ui.glassCardColors
 import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.ui.EmptyState
 import lk.thisara.s50control.ui.ErrorBanner
@@ -146,9 +148,9 @@ private fun InboxTab(vm: AppViewModel, reloadKey: Int) {
                         }
                     },
                     shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (m.unread) Orange.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    colors = if (m.unread) CardDefaults.cardColors(containerColor = Orange.copy(alpha = 0.14f)) else glassCardColors(),
+                    border = glassBorder(),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 ) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
                         Avatar(m.phone)
