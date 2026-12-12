@@ -94,7 +94,7 @@ private fun levelText(p: Float?) = when {
 private fun mb(kb: Long?) = if (kb == null) "—" else if (kb >= 1024 * 1024) "%.1f GB".format(kb / 1048576f) else "%.0f MB".format(kb / 1024f)
 
 @Composable
-fun HealthCard(h: Health, cpuHistory: List<Float>, memHistory: List<Float>) {
+fun HealthCard(h: Health) {
     val worst = listOfNotNull(h.cpuPercent, h.memPercent).maxOrNull()
     AppCard("Router health", Icons.Outlined.MonitorHeart, Violet,
         trailing = { StatusPill(if (worst == null) "Checking…" else if (worst < 60) "Healthy" else if (worst < 85) "Busy" else "Overloaded", levelColor(worst)) }) {
@@ -105,14 +105,7 @@ fun HealthCard(h: Health, cpuHistory: List<Float>, memHistory: List<Float>) {
             Gauge("Storage", h.flashPercent, "${mb(h.flashFreeKb)} free")
         }
 
-        Spacer(Modifier.height(16.dp))
-        Text("Last few minutes", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(6.dp))
-        Sparkline(cpuHistory, memHistory)
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            LegendDot(Violet, "CPU"); Spacer(Modifier.width(16.dp)); LegendDot(Sky, "Memory")
-        }
-
+        Spacer(Modifier.height(4.dp))
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(10.dp))
@@ -160,46 +153,6 @@ private fun Gauge(label: String, percent: Float?, caption: String) {
 }
 
 @Composable
-private fun Sparkline(cpu: List<Float>, mem: List<Float>) {
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    Box(
-        Modifier.fillMaxWidth().height(70.dp).clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (cpu.size < 2 && mem.size < 2) {
-            Text("Collecting data…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Canvas(Modifier.fillMaxWidth().height(70.dp).padding(horizontal = 8.dp, vertical = 8.dp)) {
-            for (f in listOf(0.25f, 0.5f, 0.75f)) {
-                drawLine(grid, Offset(0f, size.height * f), Offset(size.width, size.height * f), strokeWidth = 1f)
-            }
-            fun line(values: List<Float>, color: Color) {
-                if (values.size < 2) return
-                val step = size.width / (HISTORY_SIZE - 1)
-                val start = (HISTORY_SIZE - values.size) * step
-                val path = Path()
-                values.forEachIndexed { i, v ->
-                    val x = start + i * step
-                    val y = size.height * (1f - v.coerceIn(0f, 100f) / 100f)
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-            }
-            line(mem, Sky)
-            line(cpu, Violet)
-        }
-    }
-}
-
-@Composable
-private fun LegendDot(color: Color, label: String) {
-    Box(Modifier.size(8.dp).clip(CircleShape).background(color))
-    Spacer(Modifier.width(6.dp))
-    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
 private fun UsageBar(label: String, percent: Float?, detail: String) {
     val color = levelColor(percent)
     val fraction by animateFloatAsState(((percent ?: 0f) / 100f).coerceIn(0f, 1f), tween(700), label = "bar")
@@ -218,5 +171,3 @@ private fun UsageBar(label: String, percent: Float?, detail: String) {
     }
 }
 
-/** Number of samples kept for the history graph (5 s apart, so about 5 minutes). */
-const val HISTORY_SIZE = 60

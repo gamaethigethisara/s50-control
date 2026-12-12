@@ -88,7 +88,6 @@ fun HomeScreen(vm: AppViewModel) {
             try {
                 val d = vm.router { deviceInfo() }
                 dev = d
-                Health.from(d).let { h -> vm.addHealthSample(h.cpuPercent, h.memPercent, HISTORY_SIZE) }
                 signal = vm.router { signal() }
                 clients = vm.router { clients() }
                 error = null
@@ -137,7 +136,7 @@ fun HomeScreen(vm: AppViewModel) {
 
         s?.let { item { SignalCard(it) } }
         sys?.let { item { InternetCard(it) } }
-        dev?.let { item { HealthCard(Health.from(it), vm.cpuHistory, vm.memHistory) } }
+        dev?.let { item { HealthCard(Health.from(it)) } }
         item { DevicesCard(clients) }
         item { Spacer(Modifier.height(16.dp)) }
     }
