@@ -164,23 +164,16 @@ private fun SignalCard(s: JSONObject) {
 
 @Composable
 private fun InternetCard(sys: JSONObject, signal: JSONObject?) {
-    val uptime = sys.optString("uptime").substringAfter("up ").substringBefore(",").trim()
-    AppCard("Internet", Icons.Outlined.Language, Teal) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("Public WAN IP", sys.optString("wanIP").ifBlank { "—" }, Icons.Outlined.Public, Teal, Modifier.weight(1.4f))
-            StatTile("Uptime", uptime.ifBlank { "—" }, Icons.Outlined.Schedule, Amber, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(10.dp))
-        // Same counter the router's web page shows as "this startup" traffic (MB).
-        val dlMb = signal?.optString("flow_dl")?.toDoubleOrNull()
-        val ulMb = signal?.optString("flow_ul")?.toDoubleOrNull()
+    // Same counter the router's web page shows as "this startup" traffic (MB).
+    val dlMb = signal?.optString("flow_dl")?.toDoubleOrNull()
+    val ulMb = signal?.optString("flow_ul")?.toDoubleOrNull()
+    AppCard("Data used", Icons.Outlined.Language, Teal) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StatTile("Downloaded", routerMb(dlMb), Icons.Outlined.Download, Sky, Modifier.weight(1f))
             StatTile("Uploaded", routerMb(ulMb), Icons.Outlined.Upload, Violet, Modifier.weight(1f))
         }
-        Spacer(Modifier.height(8.dp))
-        InfoRow("Primary DNS", sys.optString("wanDNS"))
-        InfoRow("Secondary DNS", sys.optString("wanDNS_2"))
+        Text("Since the router last started.", style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
