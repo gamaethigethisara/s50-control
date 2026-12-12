@@ -28,6 +28,21 @@ class Prefs(context: Context) {
         get() = prefs.getString("pass", "") ?: ""
         set(v) = prefs.edit().putString("pass", v).apply()
 
+    /** Band lock method found on this modem ("qnwprefcfg", "qcfg" or "none"). */
+    var bandMethod: String
+        get() = prefs.getString("band_method", "") ?: ""
+        set(v) = prefs.edit().putString("band_method", v).apply()
+
+    /** The modem's band setting before the first lock, restored by "Unlock all". */
+    var bandOriginal: String
+        get() = prefs.getString("band_original", "") ?: ""
+        set(v) = prefs.edit().putString("band_original", v).apply()
+
+    /** Bands this app last locked to, comma-separated (empty = not locked). */
+    var bandLocked: String
+        get() = prefs.getString("band_locked", "") ?: ""
+        set(v) = prefs.edit().putString("band_locked", v).apply()
+
     var remember: Boolean
         get() = prefs.getBoolean("remember", true)
         set(v) = prefs.edit().putBoolean("remember", v).apply()

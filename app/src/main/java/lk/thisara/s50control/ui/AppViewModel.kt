@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import lk.thisara.s50control.data.BandLocker
 import lk.thisara.s50control.data.Prefs
 import lk.thisara.s50control.data.RouterApi
 import lk.thisara.s50control.data.Updater
@@ -19,6 +20,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val api = RouterApi(prefs.host)
     val xray = XrayApi(prefs.host)
     val updater = Updater(app)
+    val bandLocker = BandLocker({ cmd -> router { sendAt(cmd) } }, prefs)
 
     // ---------- App updates ----------
     var update by mutableStateOf<Updater.Release?>(null)
