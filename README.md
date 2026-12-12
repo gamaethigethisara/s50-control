@@ -59,7 +59,9 @@ All calls: `POST http://192.168.8.1/cgi-bin/http.cgi` with a JSON body `{cmd, me
 | Remote access port | `{cmd:334}`; POST `{cmd:334, remotePort}` |
 | Scheduled restart | `{cmd:263}`; POST `{cmd:263, timrRestartSwitch, restartHour, restartMinute, restartSecond, restartWeek:"1…7"}` |
 | Traffic statistics | `{cmd:355}`; POST `{cmd:355, flow_statistics_switch, usr_total_flow, totalFlowUnit, sys_used_flow, usedFlowUnit, usr_flow_warning_percent, internet_limit_switch, …}` |
-| AT command | POST `{cmd:270, atInfo: base64(command)}` → `flag` |
+| AT command | POST `{cmd:270, atInfo: base64(command)}` → `flag` (admin only; `LIMITED_ACCESS` for the user account) |
+| Band lock | GET `{cmd:161}` → `all_band_4g`, `band_4g_switch`, `band_4g_mask` (hex, bit n-1 = band n); POST `{cmd:161, band4gRadio, lock4gBand, band3gRadio, lock3gBand}` → `message:"0"` |
+| Cell lock | GET `{cmd:160}`; POST `{cmd:160, subcmd:0, lte_lock_sw, lte_lock_freq, lte_lock_pci}` |
 
 Xray plugin: `GET http://192.168.8.1:90/cgi-bin/control?action=…` —
 `status`, `ping`, `ip`, `profile_list`, `start|stop|restart|autostart_on|autostart_off&token=s50`,

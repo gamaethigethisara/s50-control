@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -68,7 +69,7 @@ import lk.thisara.s50control.ui.theme.Teal
 import org.json.JSONObject
 
 @Composable
-fun WifiScreen(vm: AppViewModel) {
+fun WifiScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     var w24 by remember { mutableStateOf<JSONObject?>(null) }
     var w5 by remember { mutableStateOf<JSONObject?>(null) }
     var reload by remember { mutableIntStateOf(0) }
@@ -89,6 +90,7 @@ fun WifiScreen(vm: AppViewModel) {
             title = "Wi-Fi",
             subtitle = "Network names and passwords",
             colors = Gradients.Wifi,
+            navigation = onBack?.let { back -> { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White) } } },
             actions = { IconButton(onClick = { reload++ }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = Color.White) } },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -15,7 +15,7 @@ import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -79,7 +79,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab("home", "Home", Icons.Outlined.Dashboard, Indigo),
-    Tab("wifi", "Wi-Fi", Icons.Outlined.Wifi, Teal),
+    Tab("bandlock", "Bands", Icons.Outlined.CellTower, Teal),
     Tab("xray", "VPN", Icons.Outlined.Shield, Violet),
     Tab("data", "Data", Icons.Outlined.DataUsage, Emerald),
     Tab("more", "Settings", Icons.Outlined.Settings, Slate),
@@ -134,14 +134,14 @@ private fun MainShell(vm: AppViewModel) {
     ) { pad ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad)) {
             composable("home") { HomeScreen(vm) }
-            composable("wifi") { WifiScreen(vm) }
+            composable("wifi") { WifiScreen(vm, onBack = { nav.popBackStack() }) }
             composable("xray") { XrayScreen(vm) }
             composable("data") { DataScreen(vm) }
             composable("messages") { MessagesScreen(vm, onBack = { nav.popBackStack() }) }
             composable("more") { MoreScreen(vm, nav) }
             composable("advanced") { AdvancedViewerScreen(vm, onBack = { nav.popBackStack() }) }
             composable("web") { WebPanelScreen(vm, onBack = { nav.popBackStack() }) }
-            composable("bandlock") { BandLockScreen(vm, onBack = { nav.popBackStack() }) }
+            composable("bandlock") { BandLockScreen(vm) }
         }
     }
     }

@@ -25,7 +25,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val api = RouterApi(prefs.host)
     val xray = XrayApi(prefs.host)
     val updater = Updater(app)
-    val bandLocker = BandLocker({ cmd -> router { sendAt(cmd) } }, prefs)
+    val bandLocker = BandLocker(api)
 
     // ---------- App updates ----------
     var update by mutableStateOf<Updater.Release?>(null)

@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Wifi
 import lk.thisara.s50control.ui.theme.Violet
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -201,6 +202,13 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
                 trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
         }
 
+        AppCard("Wi-Fi", Icons.Outlined.Wifi, Teal) {
+            SettingRow(Icons.Outlined.Wifi, Teal, "Wi-Fi networks",
+                "Names, passwords, on/off and WPS for 2.4 GHz and 5 GHz",
+                onClick = { nav.navigate("wifi") },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+        }
+
         AppCard("Messages", Icons.Outlined.Forum, Orange) {
             SettingRow(Icons.Outlined.Forum, Orange, "SMS and USSD",
                 "Read and send SMS, check your balance with USSD codes",
@@ -209,10 +217,6 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         }
 
         AppCard("Advanced", Icons.Outlined.Tune, Sky) {
-            SettingRow(Icons.Outlined.CellTower, Indigo, "Band lock",
-                "Choose which LTE bands the router uses",
-                onClick = { nav.navigate("bandlock") },
-                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
             SettingRow(Icons.Outlined.Settings, Sky, "All router settings",
                 "View APN, firewall, DHCP, VPN, logs and more",
                 onClick = { nav.navigate("advanced") },
