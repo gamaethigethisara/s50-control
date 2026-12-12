@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiFind
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material.icons.outlined.WifiProtectedSetup
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +59,7 @@ import lk.thisara.s50control.ui.HeaderStat
 import lk.thisara.s50control.ui.InfoRow
 import lk.thisara.s50control.ui.SettingRow
 import lk.thisara.s50control.ui.StatusPill
+import lk.thisara.s50control.ui.theme.Amber
 import lk.thisara.s50control.ui.theme.Good
 import lk.thisara.s50control.ui.theme.Gradients
 import lk.thisara.s50control.ui.theme.Poor
@@ -98,6 +100,7 @@ fun WifiScreen(vm: AppViewModel) {
         error?.let { ErrorBanner(it) }
         w24?.let { WifiBandCard(vm, 24, it) { reload++ } }
         w5?.let { WifiBandCard(vm, 5, it) { reload++ } }
+        if (w24 != null) WpsCard(vm)
         Row(Modifier.padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Outlined.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.padding(4.dp))
@@ -211,6 +214,25 @@ private fun WifiBandCard(vm: AppViewModel, band: Int, data: JSONObject, onSaved:
             },
             onDismiss = { confirm = false },
         )
+    }
+}
+
+@Composable
+private fun WpsCard(vm: AppViewModel) {
+    var wps by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) { runCatching { wps = vm.router { wps() }.optString("wlan2g_wps_switch") == "1" } }
+    AppCard("WPS", Icons.Outlined.WifiProtectedSetup, Amber,
+        trailing = { if (wps != null) StatusPill(if (wps == true) "On" else "Off", if (wps == true) Amber else Good) }) {
+        SettingRow(Icons.Outlined.WifiProtectedSetup, Amber, "WPS on 2.4 GHz",
+            "Lets devices join with the WPS button instead of the password. Turning it off is safer.",
+            trailing = {
+                Switch(wps == true, { on ->
+                    val before = wps; wps = on
+                    vm.action(if (on) "WPS turned on" else "WPS turned off") {
+                        try { vm.router { setWps(on) } } catch (e: Exception) { wps = before; throw e }
+                    }
+                }, enabled = wps != null, colors = SwitchDefaults.colors(checkedTrackColor = Amber))
+            })
     }
 }
 

@@ -16,6 +16,14 @@ import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Hub
+import org.json.JSONObject
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.SignalCellularAlt
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Lan
+import androidx.compose.material.icons.outlined.AirplanemodeActive
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -74,9 +82,30 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
     var upnp by remember { mutableStateOf<Boolean?>(null) }
     var confirmReboot by remember { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var mobileData by remember { mutableStateOf<Boolean?>(null) }
+    var roaming by remember { mutableStateOf<Boolean?>(null) }
+    var airplane by remember { mutableStateOf<Boolean?>(null) }
+    var confirmAirplane by remember { mutableStateOf<Boolean?>(null) }
+    var ddos by remember { mutableStateOf<Boolean?>(null) }
+    var dmz by remember { mutableStateOf<JSONObject?>(null) }
+    var remotePort by remember { mutableStateOf<String?>(null) }
+    var restart by remember { mutableStateOf<JSONObject?>(null) }
+    var showDmz by remember { mutableStateOf(false) }
+    var showPort by remember { mutableStateOf(false) }
+    var showRestart by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        runCatching { mode = vm.router { networkMode() }.optString("networkMode") }
+        runCatching {
+            val n = vm.router { networkMode() }
+            mode = n.optString("networkMode")
+            mobileData = n.optString("dialMode") == "1"
+            roaming = n.optString("roamingEnable") == "1"
+            airplane = n.optString("flightMode") == "1"
+        }
+        runCatching { ddos = vm.router { ddos() }.optString("ddosSwich") == "1" }
+        runCatching { dmz = vm.router { dmz() } }
+        runCatching { remotePort = vm.router { remotePort() }.optString("remotePort") }
+        runCatching { restart = vm.router { restartSchedule() } }
         runCatching {
             val u = vm.router { upnp() }
             upnp = (u.optString("upnpSwitch").ifBlank { u.optString("upnp_switch") }) == "1"
@@ -89,6 +118,32 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
             subtitle = "Signed in as ${vm.prefs.username} • ${vm.api.host}",
             colors = Gradients.More,
         )
+
+        AppCard("Mobile connection", Icons.Outlined.SignalCellularAlt, Teal) {
+            SettingRow(Icons.Outlined.SwapVert, Teal, "Mobile data", "Turn the SIM's internet on or off",
+                trailing = {
+                    Switch(mobileData == true, { on ->
+                        val before = mobileData; mobileData = on
+                        vm.action(if (on) "Mobile data on" else "Mobile data off") {
+                            try { vm.router { setMobileData(on) } } catch (e: Exception) { mobileData = before; throw e }
+                        }
+                    }, enabled = mobileData != null, colors = SwitchDefaults.colors(checkedTrackColor = Teal))
+                })
+            SettingRow(Icons.Outlined.Public, Sky, "Data roaming", "Use data on other networks; may cost more abroad",
+                trailing = {
+                    Switch(roaming == true, { on ->
+                        val before = roaming; roaming = on
+                        vm.action(if (on) "Roaming on" else "Roaming off") {
+                            try { vm.router { setRoaming(on) } } catch (e: Exception) { roaming = before; throw e }
+                        }
+                    }, enabled = roaming != null, colors = SwitchDefaults.colors(checkedTrackColor = Sky))
+                })
+            SettingRow(Icons.Outlined.AirplanemodeActive, Amber, "Airplane mode", "Turns the mobile radio off; Wi-Fi keeps working",
+                trailing = {
+                    Switch(airplane == true, { on -> confirmAirplane = on },
+                        enabled = airplane != null, colors = SwitchDefaults.colors(checkedTrackColor = Amber))
+                })
+        }
 
         AppCard("Network mode", Icons.Outlined.CellTower, Indigo) {
             networkModes.forEach { m ->
@@ -117,6 +172,23 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
                         vm.action(if (on) "UPnP turned on" else "UPnP turned off") { vm.router { setUpnp(on) }; upnp = on }
                     }, enabled = upnp != null, colors = SwitchDefaults.colors(checkedTrackColor = Emerald))
                 })
+            SettingRow(Icons.Outlined.Shield, Emerald, "DDoS protection", "Blocks floods of junk traffic from the internet",
+                trailing = {
+                    Switch(ddos == true, { on ->
+                        val before = ddos; ddos = on
+                        vm.action(if (on) "DDoS protection on" else "DDoS protection off") {
+                            try { vm.router { setDdos(on) } } catch (e: Exception) { ddos = before; throw e }
+                        }
+                    }, enabled = ddos != null, colors = SwitchDefaults.colors(checkedTrackColor = Emerald))
+                })
+            SettingRow(Icons.Outlined.Lan, Rose, "DMZ host",
+                when { dmz == null -> "Loading…"; dmz?.optString("enabled") == "1" -> "On · ${dmz?.optString("ip")}"; else -> "Off" },
+                onClick = { if (dmz != null) showDmz = true },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+            SettingRow(Icons.Outlined.Lock, Indigo, "Remote access port",
+                remotePort?.let { "HTTPS port $it" } ?: "Loading…",
+                onClick = { if (remotePort != null) showPort = true },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
         }
 
         AppCard("Messages", Icons.Outlined.Forum, Orange) {
@@ -144,6 +216,17 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         UpdateCard(vm)
 
         AppCard("Device", Icons.Outlined.RestartAlt, Rose) {
+            SettingRow(Icons.Outlined.Schedule, Indigo, "Scheduled restart",
+                restart?.let { r ->
+                    if (r.optString("timrRestartSwitch") == "1") {
+                        val names = mapOf('1' to "Mon", '2' to "Tue", '3' to "Wed", '4' to "Thu", '5' to "Fri", '6' to "Sat", '7' to "Sun")
+                        val d = r.optString("restartWeek")
+                        "${r.optString("restartHour")}:${r.optString("restartMinute")} · " +
+                            (if (d.length == 7) "every day" else d.mapNotNull { names[it] }.joinToString(", "))
+                    } else "Off"
+                } ?: "Loading…",
+                onClick = { if (restart != null) showRestart = true },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
             SettingRow(Icons.Outlined.RestartAlt, Amber, "Restart router",
                 "Internet and Wi-Fi will be down for 1–2 minutes",
                 onClick = { confirmReboot = true },
@@ -185,6 +268,27 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
             onDismiss = { pendingMode = null },
         )
     }
+
+    confirmAirplane?.let { on ->
+        ConfirmDialog(
+            if (on) "Turn on airplane mode?" else "Turn off airplane mode?",
+            if (on) "The router disconnects from the mobile network, so there will be no internet until you turn it off. Wi-Fi keeps working."
+            else "The router reconnects to the mobile network.",
+            if (on) "Turn on" else "Turn off",
+            icon = Icons.Outlined.AirplanemodeActive,
+            destructive = on,
+            onConfirm = {
+                val before = airplane; airplane = on
+                vm.action(if (on) "Airplane mode on" else "Airplane mode off") {
+                    try { vm.router { setAirplaneMode(on) } } catch (e: Exception) { airplane = before; throw e }
+                }
+            },
+            onDismiss = { confirmAirplane = null },
+        )
+    }
+    if (showDmz) DmzDialog(vm, dmz, onDone = { dmz = it }, onDismiss = { showDmz = false })
+    if (showPort) RemotePortDialog(vm, remotePort.orEmpty(), onDone = { remotePort = it }, onDismiss = { showPort = false })
+    if (showRestart) RestartScheduleDialog(vm, restart, onDone = { restart = it }, onDismiss = { showRestart = false })
 
     if (confirmReboot) {
         ConfirmDialog(

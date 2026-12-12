@@ -19,11 +19,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material.icons.outlined.Upload
@@ -34,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,9 +52,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavController
 import kotlinx.coroutines.delay
-import lk.thisara.s50control.data.Cmd
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.ErrorBanner
@@ -89,26 +87,19 @@ private fun withUnit(value: String, unit: String): Double? {
 }
 
 @Composable
-fun DataScreen(vm: AppViewModel, nav: NavController) {
+fun DataScreen(vm: AppViewModel) {
     var net by remember { mutableStateOf<JSONObject?>(null) }       // cmd 205
     var stats by remember { mutableStateOf<JSONObject?>(null) }     // cmd 355
-    var extra by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) } // cmd 18 / 203
+    var editTraffic by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(reload) {
-        // Extra router records are fetched once; the main figures refresh every 10 seconds.
-        val more = mutableListOf<Pair<String, String>>()
-        for (cmd in listOf(Cmd.FLOW_INFO, Cmd.FLOW_MONITORING)) {
-            runCatching { vm.router { call(cmd) } }.onSuccess { j ->
-                if (j.optBoolean("success", true)) more += routerFields(j)
-            }
-        }
-        extra = more
+        // Figures refresh every 10 seconds.
         while (true) {
             try {
                 net = vm.router { signal() }
-                stats = vm.router { call(Cmd.FLOW_STATISTICS) }
+                stats = vm.router { flowStats() }
                 error = null
             } catch (e: Exception) { error = AppViewModel.friendly(e) }
             delay(10_000)
@@ -162,20 +153,19 @@ fun DataScreen(vm: AppViewModel, nav: NavController) {
         }
 
         // ---- Router's traffic statistics (monthly counter and limit) ----
-        stats?.let { st -> TrafficStatsCard(st, monthMb, onOpenWeb = { nav.navigate("web") }) }
+        stats?.let { st -> TrafficStatsCard(st, monthMb, onEdit = { editTraffic = true }) }
 
-        // ---- Any other traffic records the router keeps ----
-        if (extra.isNotEmpty()) {
-            AppCard("Other router records", Icons.Outlined.BarChart, Slate) {
-                extra.forEach { (k, v) -> InfoRow(k, v) }
-            }
-        }
         Spacer(Modifier.height(16.dp))
+    }
+
+    val st = stats
+    if (editTraffic && st != null) {
+        TrafficSettingsDialog(vm, st, onDone = { reload++ }, onDismiss = { editTraffic = false })
     }
 }
 
 @Composable
-private fun TrafficStatsCard(st: JSONObject, monthMb: Double?, onOpenWeb: () -> Unit) {
+private fun TrafficStatsCard(st: JSONObject, monthMb: Double?, onEdit: () -> Unit) {
     val on = st.optString("flow_statistics_switch") == "1"
     val limitOn = st.optString("internet_limit_switch") == "1"
     val usedMb = withUnit(st.optString("sys_used_flow"), st.optString("usedFlowUnit")) ?: monthMb
@@ -194,14 +184,14 @@ private fun TrafficStatsCard(st: JSONObject, monthMb: Double?, onOpenWeb: () -> 
             ) {
                 Icon(Icons.Outlined.Info, null, tint = Amber)
                 Spacer(Modifier.width(10.dp))
-                Text("The router isn't recording monthly usage yet. Turn on traffic statistics in the web admin " +
-                    "(Internet Function → Traffic Settings) and the figures will show here.",
+                Text("The router isn't recording monthly usage yet. Turn it on below and set your plan; " +
+                    "the router then counts usage itself, even when this app is closed.",
                     style = MaterialTheme.typography.bodySmall)
             }
             Spacer(Modifier.height(10.dp))
-            Button(onClick = onOpenWeb, colors = ButtonDefaults.buttonColors(containerColor = Emerald),
+            Button(onClick = onEdit, colors = ButtonDefaults.buttonColors(containerColor = Emerald),
                 shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Icon(Icons.Outlined.Public, null); Spacer(Modifier.width(8.dp)); Text("Open web admin")
+                Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(8.dp)); Text("Turn on and set plan")
             }
         } else {
             if (fraction != null) {
@@ -224,23 +214,13 @@ private fun TrafficStatsCard(st: JSONObject, monthMb: Double?, onOpenWeb: () -> 
             InfoRow("Monthly limit", if (totalMb != null) mbText(totalMb) else "Not set")
             InfoRow("Warn at", warnPct?.let { "$it%" } ?: "—")
             InfoRow("Stop internet at limit", if (limitOn) "On" else "Off")
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onEdit, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(8.dp)); Text("Edit traffic settings")
+            }
         }
     }
 }
-
-/** Non-empty, human-readable fields from a router response. */
-private fun routerFields(j: JSONObject): List<Pair<String, String>> {
-    val skip = setOf("success", "cmd", "message", "sessionId")
-    return j.keys().asSequence().filter { it !in skip }.mapNotNull { k ->
-        val v = j.opt(k)
-        if (v is JSONObject || v is org.json.JSONArray) null
-        else v?.toString()?.trim()?.takeIf { it.isNotEmpty() && it != "null" }?.let { pretty(k) to it }
-    }.toList()
-}
-
-private fun pretty(k: String) = k.replace('_', ' ')
-    .replace(Regex("([a-z])([A-Z])"), "$1 $2")
-    .replaceFirstChar { it.uppercase() }
 
 @Composable
 private fun UsageRing(fraction: Float, color: Color) {

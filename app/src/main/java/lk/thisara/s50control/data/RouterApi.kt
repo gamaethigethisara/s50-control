@@ -200,6 +200,65 @@ class RouterApi(var host: String = "192.168.8.1") {
         throw ApiException("No USSD reply (timeout)")
     }
 
+    // ---------- Router settings (payloads taken from the router's own web pages) ----------
+
+    /** True if a POST reply means the router accepted the change. */
+    fun accepted(r: JSONObject): Boolean =
+        r.optBoolean("success", false) || r.optString("message") == "0" ||
+            (!r.has("success") && !r.has("message"))
+
+    private suspend fun post(cmd: Int, fields: Map<String, Any?>): JSONObject {
+        val r = call(cmd, "POST", fields, timeoutMs = 20_000)
+        if (!accepted(r)) throw ApiException(r.optString("message").takeIf { it.isNotBlank() && it != "1" }
+            ?.let { "The router rejected the change ($it)" } ?: "The router rejected the change")
+        return r
+    }
+
+    suspend fun setMobileData(on: Boolean) = post(Cmd.AUTO_DIAL, mapOf("dialMode" to if (on) "1" else "0"))
+    suspend fun setRoaming(on: Boolean) = post(Cmd.DATA_ROAMING, mapOf("roamingEnable" to if (on) "1" else "0"))
+    suspend fun setAirplaneMode(on: Boolean) = post(Cmd.FLIGHT_MODE_INFO, mapOf("flightMode" to if (on) "1" else "0"))
+
+    suspend fun wps(): JSONObject = call(Cmd.WPS_CONFIG, "GET", mapOf("subcmd" to 0))
+    suspend fun setWps(on: Boolean) = post(Cmd.WPS_CONFIG, mapOf("subcmd" to 0, "wlan2g_wps_switch" to if (on) "1" else "0"))
+
+    suspend fun ddos(): JSONObject = call(Cmd.DDOS_PROTECTION)
+    suspend fun setDdos(on: Boolean) = post(Cmd.DDOS_PROTECTION, mapOf("ddosSwich" to if (on) "1" else "0"))
+
+    suspend fun dmz(): JSONObject = call(Cmd.NETWORK_SERVICE, "GET", mapOf("subcmd" to 6, "success" to true))
+    suspend fun setDmz(on: Boolean, ip: String) =
+        post(Cmd.NETWORK_SERVICE, mapOf("subcmd" to 6, "success" to true, "enabled" to if (on) "1" else "0", "ip" to ip))
+
+    suspend fun remotePort(): JSONObject = call(Cmd.REMOTE_WEBPORT_SETTING)
+    suspend fun setRemotePort(port: Int) = post(Cmd.REMOTE_WEBPORT_SETTING, mapOf("remotePort" to port.toString()))
+
+    suspend fun restartSchedule(): JSONObject = call(Cmd.TIME_TO_RESTART)
+    /** days: "1".."6" = Monday..Saturday, "7" = Sunday. */
+    suspend fun setRestartSchedule(on: Boolean, hour: Int, minute: Int, days: List<String>) = post(
+        Cmd.TIME_TO_RESTART,
+        if (on) mapOf(
+            "timrRestartSwitch" to "1",
+            "restartHour" to "%02d".format(hour), "restartMinute" to "%02d".format(minute), "restartSecond" to "00",
+            "restartWeek" to days.sorted().joinToString(""),
+        ) else mapOf("timrRestartSwitch" to "0"),
+    )
+
+    suspend fun flowStats(): JSONObject = call(Cmd.FLOW_STATISTICS)
+    /** Same fields the router's Traffic Settings page sends; unknown ones keep their current values. */
+    suspend fun setFlowStats(current: JSONObject, on: Boolean, total: String, totalUnit: String,
+                             used: String, usedUnit: String, warnPercent: String, stopAtLimit: Boolean) = post(
+        Cmd.FLOW_STATISTICS, mapOf(
+            "flow_statistics_switch" to if (on) "1" else "0",
+            "usr_total_flow" to total, "totalFlowUnit" to totalUnit,
+            "sys_used_flow" to used, "usedFlowUnit" to usedUnit,
+            "usr_flow_warning_percent" to warnPercent,
+            "usr_set_used_flow_switch" to current.optString("usr_set_used_flow_switch", "0"),
+            "internet_limit_switch" to if (stopAtLimit) "1" else "0",
+            "sysSmsSwitch" to current.optString("sysSmsSwitch", "0"),
+            "sysPhone" to current.optString("sysPhone", ""),
+            "sysSmsData" to current.optString("sysSmsData", ""),
+        ),
+    )
+
     // ---------- Modem AT commands ----------
 
     /**
@@ -281,6 +340,7 @@ object Cmd {
     const val LOCK_BAND = 161
     const val ROUTER_TABLE = 164
     const val NETWORK_TOOLS = 168
+    const val NETWORK_SERVICE = 172
     const val SYS_INFO_NETWORK = 205
     const val FLOW_MONITORING = 203
     const val DEVICE_INFO = 207
@@ -293,7 +353,9 @@ object Cmd {
     const val STATIC_ARP_BINDING = 216
     const val NETWORKSET_MODE = 218
     const val DATA_ROAMING = 220
+    const val AUTO_DIAL = 222
     const val DHCPCLIENT_INFO = 223
+    const val FLIGHT_MODE_INFO = 226
     const val WIRELESS_ADVANCE = 230
     const val WIRELESS5G_ADVANCE = 231
     const val GET_NEXT_LOGIN_TIME = 232
