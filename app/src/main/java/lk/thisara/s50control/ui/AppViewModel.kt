@@ -2,6 +2,7 @@ package lk.thisara.s50control.ui
 
 import android.app.Application
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -36,6 +37,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var loginError by mutableStateOf<String?>(null)
         private set
+
+    /** CPU and memory usage samples for the Home screen graph (kept while the app runs). */
+    val cpuHistory = mutableStateListOf<Float>()
+    val memHistory = mutableStateListOf<Float>()
+
+    fun addHealthSample(cpu: Float?, mem: Float?, max: Int) {
+        if (cpu != null) { cpuHistory.add(cpu); while (cpuHistory.size > max) cpuHistory.removeAt(0) }
+        if (mem != null) { memHistory.add(mem); while (memHistory.size > max) memHistory.removeAt(0) }
+    }
 
     /** Short message shown in a snackbar. */
     var toast by mutableStateOf<String?>(null)

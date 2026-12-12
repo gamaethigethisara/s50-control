@@ -83,10 +83,12 @@ fun HomeScreen(vm: AppViewModel) {
     var tick by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(tick) {
-        // Device details are loaded once; live values refresh every 5 seconds.
-        if (dev == null) runCatching { vm.router { deviceInfo() } }.onSuccess { dev = it }
+        // Live values, including CPU and memory, refresh every 5 seconds.
         while (true) {
             try {
+                val d = vm.router { deviceInfo() }
+                dev = d
+                Health.from(d).let { h -> vm.addHealthSample(h.cpuPercent, h.memPercent, HISTORY_SIZE) }
                 signal = vm.router { signal() }
                 sys = vm.router { sysInfo() }
                 clients = vm.router { clients() }
@@ -134,6 +136,7 @@ fun HomeScreen(vm: AppViewModel) {
 
         s?.let { item { SignalCard(it) } }
         sys?.let { item { InternetCard(it) } }
+        dev?.let { item { HealthCard(Health.from(it), vm.cpuHistory, vm.memHistory) } }
         item { DevicesCard(clients) }
         dev?.let { item { DeviceCard(it) } }
         item { Spacer(Modifier.height(16.dp)) }
@@ -217,11 +220,6 @@ private fun DevicesCard(clients: List<Client>) {
 @Composable
 private fun DeviceCard(d: JSONObject) {
     AppCard("Router details", Icons.Outlined.Info, Violet) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile("CPU", "${d.optString("cpu_usage").ifBlank { "—" }}%", Icons.Outlined.Speed, Violet, Modifier.weight(1f))
-            StatTile("Free RAM", d.optString("memoryFree").ifBlank { "—" }, Icons.Outlined.Memory, Sky, Modifier.weight(1f))
-        }
-        Spacer(Modifier.height(8.dp))
         InfoRow("Model", d.optString("board_type"))
         InfoRow("Firmware", d.optString("real_fwversion"))
         InfoRow("Modem firmware", d.optString("module_softver"))
