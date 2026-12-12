@@ -172,8 +172,6 @@ private fun InternetCard(sys: JSONObject, signal: JSONObject?) {
             StatTile("Downloaded", routerMb(dlMb), Icons.Outlined.Download, Sky, Modifier.weight(1f))
             StatTile("Uploaded", routerMb(ulMb), Icons.Outlined.Upload, Violet, Modifier.weight(1f))
         }
-        Text("Since the router last started.", style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
