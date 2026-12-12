@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Wifi
@@ -44,6 +44,7 @@ import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.UpdateDialog
 import lk.thisara.s50control.ui.screens.AdvancedViewerScreen
 import lk.thisara.s50control.ui.screens.BandLockScreen
+import lk.thisara.s50control.ui.screens.DataScreen
 import lk.thisara.s50control.ui.screens.HomeScreen
 import lk.thisara.s50control.ui.screens.LoginScreen
 import lk.thisara.s50control.ui.screens.MessagesScreen
@@ -52,7 +53,7 @@ import lk.thisara.s50control.ui.screens.WebPanelScreen
 import lk.thisara.s50control.ui.screens.WifiScreen
 import lk.thisara.s50control.ui.screens.XrayScreen
 import lk.thisara.s50control.ui.theme.Indigo
-import lk.thisara.s50control.ui.theme.Orange
+import lk.thisara.s50control.ui.theme.Emerald
 import lk.thisara.s50control.ui.theme.S50Theme
 import lk.thisara.s50control.ui.theme.Slate
 import lk.thisara.s50control.ui.theme.Teal
@@ -79,7 +80,7 @@ private val tabs = listOf(
     Tab("home", "Home", Icons.Outlined.Dashboard, Indigo),
     Tab("wifi", "Wi-Fi", Icons.Outlined.Wifi, Teal),
     Tab("xray", "VPN", Icons.Outlined.Shield, Violet),
-    Tab("messages", "Messages", Icons.Outlined.Forum, Orange),
+    Tab("data", "Data", Icons.Outlined.DataUsage, Emerald),
     Tab("more", "Settings", Icons.Outlined.Settings, Slate),
 )
 
@@ -133,7 +134,8 @@ private fun MainShell(vm: AppViewModel) {
             composable("home") { HomeScreen(vm) }
             composable("wifi") { WifiScreen(vm) }
             composable("xray") { XrayScreen(vm) }
-            composable("messages") { MessagesScreen(vm) }
+            composable("data") { DataScreen(vm) }
+            composable("messages") { MessagesScreen(vm, onBack = { nav.popBackStack() }) }
             composable("more") { MoreScreen(vm, nav) }
             composable("advanced") { AdvancedViewerScreen(vm, onBack = { nav.popBackStack() }) }
             composable("web") { WebPanelScreen(vm, onBack = { nav.popBackStack() }) }

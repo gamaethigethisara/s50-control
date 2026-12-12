@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Public
@@ -50,6 +51,7 @@ import lk.thisara.s50control.ui.theme.Amber
 import lk.thisara.s50control.ui.theme.Emerald
 import lk.thisara.s50control.ui.theme.Gradients
 import lk.thisara.s50control.ui.theme.Indigo
+import lk.thisara.s50control.ui.theme.Orange
 import lk.thisara.s50control.ui.theme.Rose
 import lk.thisara.s50control.ui.theme.Sky
 import lk.thisara.s50control.ui.theme.Slate
@@ -115,6 +117,13 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
                         vm.action(if (on) "UPnP turned on" else "UPnP turned off") { vm.router { setUpnp(on) }; upnp = on }
                     }, enabled = upnp != null, colors = SwitchDefaults.colors(checkedTrackColor = Emerald))
                 })
+        }
+
+        AppCard("Messages", Icons.Outlined.Forum, Orange) {
+            SettingRow(Icons.Outlined.Forum, Orange, "SMS and USSD",
+                "Read and send SMS, check your balance with USSD codes",
+                onClick = { nav.navigate("messages") },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
         }
 
         AppCard("Advanced", Icons.Outlined.Tune, Sky) {

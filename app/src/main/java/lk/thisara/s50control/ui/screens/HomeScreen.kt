@@ -76,7 +76,7 @@ import org.json.JSONObject
 @Composable
 fun HomeScreen(vm: AppViewModel) {
     var signal by remember { mutableStateOf<JSONObject?>(null) }
-    var sys by remember { mutableStateOf<JSONObject?>(null) }
+    val sys = vm.sys
     var dev by remember { mutableStateOf<JSONObject?>(null) }
     var clients by remember { mutableStateOf<List<Client>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -96,18 +96,6 @@ fun HomeScreen(vm: AppViewModel) {
                 error = AppViewModel.friendly(e)
             }
             delay(5_000)
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        while (true) {
-            runCatching { vm.router { sysInfo() } }.onSuccess { j ->
-                val rx = j.optString("wanRxBytes").toLongOrNull()
-                val tx = j.optString("wanTxBytes").toLongOrNull()
-                if (rx != null && tx != null) vm.addTrafficSample(rx, tx, SPEED_HISTORY)
-                sys = j
-            }
-            delay(2_000)
         }
     }
 

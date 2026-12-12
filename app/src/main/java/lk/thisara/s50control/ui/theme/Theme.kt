@@ -38,6 +38,7 @@ object Gradients {
     val Wifi = listOf(Teal, Sky)
     val Xray = listOf(Violet, Fuchsia)
     val Messages = listOf(Orange, Rose)
+    val Data = listOf(Emerald, Teal)
     val More = listOf(Slate, Indigo)
     val Login = listOf(IndigoDark, Indigo, Sky)
 }

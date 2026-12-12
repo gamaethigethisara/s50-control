@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Dialpad
@@ -71,7 +72,7 @@ import lk.thisara.s50control.ui.theme.Rose
 private val tabsList = listOf("Inbox" to Icons.Outlined.Inbox, "New message" to Icons.Outlined.Message, "USSD" to Icons.Outlined.Dialpad)
 
 @Composable
-fun MessagesScreen(vm: AppViewModel) {
+fun MessagesScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     var tab by remember { mutableIntStateOf(0) }
     var reload by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxSize()) {
@@ -79,6 +80,9 @@ fun MessagesScreen(vm: AppViewModel) {
             title = "Messages",
             subtitle = "SMS and USSD on the router's SIM",
             colors = Gradients.Messages,
+            navigation = onBack?.let { back ->
+                { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White) } }
+            },
             actions = {
                 if (tab == 0) IconButton(onClick = { reload++ }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = Color.White) }
             },
