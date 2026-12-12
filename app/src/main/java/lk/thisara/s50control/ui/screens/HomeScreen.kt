@@ -113,9 +113,11 @@ fun HomeScreen(vm: AppViewModel) {
                 },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusPill(if (connected) "Online" else if (sys == null) "Checking…" else "Offline",
-                        if (connected) Good else Poor, onGradient = true)
-                    Spacer(Modifier.width(10.dp))
+                    // Only shown when there's a problem; nothing is shown while online.
+                    if (sys != null && !connected) {
+                        StatusPill("Offline", Poor, onGradient = true)
+                        Spacer(Modifier.width(10.dp))
+                    }
                     SignalBars(s?.optString("signal_lvl")?.toIntOrNull() ?: 0)
                     bandLabel(s)?.let { label ->
                         Spacer(Modifier.width(10.dp))
