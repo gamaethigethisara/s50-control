@@ -90,13 +90,24 @@ fun HomeScreen(vm: AppViewModel) {
                 dev = d
                 Health.from(d).let { h -> vm.addHealthSample(h.cpuPercent, h.memPercent, HISTORY_SIZE) }
                 signal = vm.router { signal() }
-                sys = vm.router { sysInfo() }
                 clients = vm.router { clients() }
                 error = null
             } catch (e: Exception) {
                 error = AppViewModel.friendly(e)
             }
             delay(5_000)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { vm.router { sysInfo() } }.onSuccess { j ->
+                val rx = j.optString("wanRxBytes").toLongOrNull()
+                val tx = j.optString("wanTxBytes").toLongOrNull()
+                if (rx != null && tx != null) vm.addTrafficSample(rx, tx, SPEED_HISTORY)
+                sys = j
+            }
+            delay(2_000)
         }
     }
 
@@ -121,12 +132,10 @@ fun HomeScreen(vm: AppViewModel) {
                     SignalBars(s?.optString("signal_lvl")?.toIntOrNull() ?: 0)
                 }
                 Spacer(Modifier.height(14.dp))
-                val rx = sys?.optString("wanRxBytes")?.toDoubleOrNull() ?: 0.0
-                val tx = sys?.optString("wanTxBytes")?.toDoubleOrNull() ?: 0.0
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HeaderStat("Downloaded", formatBytes(rx), Modifier.weight(1f))
-                    HeaderStat("Uploaded", formatBytes(tx), Modifier.weight(1f))
-                    HeaderStat("Devices", clients.size.toString(), Modifier.weight(1f))
+                    HeaderStat("↓ Download", vm.speedDown?.let { speedText(it) } ?: "—", Modifier.weight(1f))
+                    HeaderStat("↑ Upload", vm.speedUp?.let { speedText(it) } ?: "—", Modifier.weight(1f))
+                    HeaderStat("Devices", clients.size.toString(), Modifier.weight(0.7f))
                 }
             }
         }
@@ -134,6 +143,7 @@ fun HomeScreen(vm: AppViewModel) {
         if (s == null && error == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp)) }
         error?.let { item { ErrorBanner(it) } }
 
+        item { SpeedCard(vm.speedDown, vm.speedUp, vm.speedDownHistory, vm.speedUpHistory) }
         s?.let { item { SignalCard(it) } }
         sys?.let { item { InternetCard(it) } }
         dev?.let { item { HealthCard(Health.from(it), vm.cpuHistory, vm.memHistory) } }

@@ -49,6 +49,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (mem != null) { memHistory.add(mem); while (memHistory.size > max) memHistory.removeAt(0) }
     }
 
+    // ---------- Live speed (from the router's WAN byte counters) ----------
+    var speedDown by mutableStateOf<Double?>(null)
+        private set
+    var speedUp by mutableStateOf<Double?>(null)
+        private set
+    val speedDownHistory = mutableStateListOf<Double>()
+    val speedUpHistory = mutableStateListOf<Double>()
+    private var lastRx = -1L
+    private var lastTx = -1L
+    private var lastAt = 0L
+
+    /** Turns two readings of the byte counters into bits per second. */
+    fun addTrafficSample(rxBytes: Long, txBytes: Long, max: Int) {
+        val now = System.currentTimeMillis()
+        if (lastAt > 0 && rxBytes >= lastRx && txBytes >= lastTx) {
+            val secs = (now - lastAt) / 1000.0
+            // Skip gaps (for example after leaving the Home screen) so one sample isn't a long average.
+            if (secs > 0.3 && secs < 10) {
+                val down = (rxBytes - lastRx) * 8 / secs
+                val up = (txBytes - lastTx) * 8 / secs
+                speedDown = down; speedUp = up
+                speedDownHistory.add(down); while (speedDownHistory.size > max) speedDownHistory.removeAt(0)
+                speedUpHistory.add(up); while (speedUpHistory.size > max) speedUpHistory.removeAt(0)
+            }
+        }
+        // A counter that went backwards (router restart or wrap) just restarts the measurement.
+        lastRx = rxBytes; lastTx = txBytes; lastAt = now
+    }
+
     /** Short message shown in a snackbar. */
     var toast by mutableStateOf<String?>(null)
 
