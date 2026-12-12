@@ -9,6 +9,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import lk.thisara.s50control.data.BandLocker
@@ -151,14 +153,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * Runs a router API call. If the session has expired, signs in again once and retries.
      */
     suspend fun <T> router(block: suspend RouterApi.() -> T): T {
+        val sessionUsed = api.sessionId
         return try {
             api.block()
         } catch (e: RouterApi.AuthException) {
             if (lastUser.isEmpty()) { loggedIn = false; throw e }
-            api.login(lastUser, lastPass)
+            // Several screens poll at once; only the first caller signs in again,
+            // the others reuse the new session.
+            reloginLock.withLock {
+                if (api.sessionId == sessionUsed || api.sessionId.isBlank()) api.login(lastUser, lastPass)
+            }
             api.block()
         }
     }
+
+    private val reloginLock = Mutex()
 
     /** Runs a background action from the UI and shows the result in a snackbar. */
     fun action(success: String? = null, block: suspend () -> Unit) {

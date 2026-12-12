@@ -73,8 +73,8 @@ class BandLocker(private val send: suspend (String) -> String, private val prefs
             Method.QNWPREFCFG -> at("AT+QNWPREFCFG=\"lte_band\",${sorted.joinToString(":")}")
             Method.QCFG -> {
                 val orig = prefs.bandOriginal.split(",")
-                val gsm = orig.getOrNull(0) ?: "0x0"
-                val tds = orig.getOrNull(2) ?: "0x0"
+                val gsm = orig.getOrNull(0)?.takeIf { it.isNotBlank() } ?: "0x0"
+                val tds = orig.getOrNull(2)?.takeIf { it.isNotBlank() } ?: "0x0"
                 var mask = 0UL
                 sorted.forEach { mask = mask or (1UL shl (it - 1)) }
                 at("AT+QCFG=\"band\",$gsm,0x${mask.toString(16)},$tds,1")

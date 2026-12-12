@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The router's web API is plain HTTP only. Cleartext is allowed for local router addresses only. -->
+<!-- The router's web API is plain HTTP only, and the router address can be changed on the
+     sign-in screen, so cleartext is allowed. Everything else the app uses (GitHub updates) is HTTPS. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">192.168.8.1</domain>
-        <domain includeSubdomains="false">192.168.0.1</domain>
-        <domain includeSubdomains="false">192.168.1.1</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>

@@ -139,7 +139,11 @@ private fun InboxTab(vm: AppViewModel, reloadKey: Int) {
                 Card(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp).clickable {
                         open = if (expanded) null else m.index
-                        if (m.unread) vm.action { vm.router { smsMarkRead(m.index) } }
+                        if (m.unread) {
+                            // Show it as read straight away; the router is told in the background.
+                            list = list?.map { if (it.index == m.index) it.copy(unread = false) else it }
+                            vm.action { vm.router { smsMarkRead(m.index) } }
+                        }
                     },
                     shape = MaterialTheme.shapes.large,
                     colors = CardDefaults.cardColors(

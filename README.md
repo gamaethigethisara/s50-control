@@ -14,8 +14,8 @@ Every push to `main` is built by GitHub Actions. Get the latest APK from the
 | **Home** | Live signal (RSRP / SINR / RSRQ with colour-coded quality), operator, band, carrier aggregation, WAN IP, data usage, connected devices and router details. Refreshes every 5 seconds. |
 | **Wi-Fi** | 2.4 GHz and 5 GHz: name, password (show / copy, strength hint), on/off and hidden network. Asks before saving. |
 | **VPN** | Xray status (core, tun2socks, tun0), start / stop / restart, start on boot, latency and public IP test, server profiles, add a server from a `vmess://` or `vless://` link. |
-| **Messages** | SMS inbox (read / delete), new SMS with character count, USSD codes with reply. |
-| **Settings** | Network mode, UPnP, restart, sign out, a read-only view of about 30 router setting sections, and the router's full web admin panel. |
+| **Data** | Usage recorded by the router: since start, monthly traffic statistics and limit, editable traffic settings. |
+| **Settings** | Mobile data, roaming, airplane mode, network mode, band lock, UPnP, DDoS, DMZ, remote port, scheduled restart, SMS and USSD, app updates, a read-only view of about 30 router sections and the full web admin panel. |
 
 ## Build from source
 1. Open this folder in Android Studio (Ladybug or newer).
@@ -52,6 +52,14 @@ All calls: `POST http://192.168.8.1/cgi-bin/http.cgi` with a JSON body `{cmd, me
 | Delete SMS | `{cmd:14, method:"POST", index, subcmd:0}` |
 | Send SMS | `{cmd:13, method:"POST", phoneNo, content:base64}` |
 | USSD | `{cmd:350, method:"POST", subcmd:"0", ussd_code}`, then poll `{cmd:350}` |
+| Mobile data / roaming / airplane | POST `{cmd:222, dialMode}` / `{cmd:220, roamingEnable}` / `{cmd:226, flightMode}` (current values in `{cmd:218}`) |
+| WPS (2.4 GHz) | GET `{cmd:132, subcmd:0}`; POST `{cmd:132, subcmd:0, wlan2g_wps_switch}` |
+| DDoS protection | `{cmd:275}`; POST `{cmd:275, ddosSwich}` |
+| DMZ | GET `{cmd:172, subcmd:6}`; POST `{cmd:172, subcmd:6, success:true, enabled, ip}` |
+| Remote access port | `{cmd:334}`; POST `{cmd:334, remotePort}` |
+| Scheduled restart | `{cmd:263}`; POST `{cmd:263, timrRestartSwitch, restartHour, restartMinute, restartSecond, restartWeek:"1…7"}` |
+| Traffic statistics | `{cmd:355}`; POST `{cmd:355, flow_statistics_switch, usr_total_flow, totalFlowUnit, sys_used_flow, usedFlowUnit, usr_flow_warning_percent, internet_limit_switch, …}` |
+| AT command | POST `{cmd:270, atInfo: base64(command)}` → `flag` |
 
 Xray plugin: `GET http://192.168.8.1:90/cgi-bin/control?action=…` —
 `status`, `ping`, `ip`, `profile_list`, `start|stop|restart|autostart_on|autostart_off&token=s50`,

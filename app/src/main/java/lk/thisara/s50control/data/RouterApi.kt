@@ -69,7 +69,7 @@ class RouterApi(var host: String = "192.168.8.1") {
     // ---------- Auth ----------
 
     suspend fun login(username: String, password: String) {
-        sessionId = ""
+        // Keep the old session until the new one is ready, so calls in flight aren't sent without one.
         val tokenResp = call(Cmd.GET_NEXT_LOGIN_TIME, "GET", mapOf("sessionId" to ""))
         val token = tokenResp.optString("token")
         val resp = call(Cmd.LOGIN, "POST", mapOf(
@@ -77,6 +77,7 @@ class RouterApi(var host: String = "192.168.8.1") {
             "passwd" to sha256(token + password),
             "isAutoUpgrade" to "0",
             "subcmd" to 0,
+            "sessionId" to "",
         ))
         if (resp.optString("login_fail") == "fail" || resp.optString("login_fail2") == "fail") {
             val left = resp.optString("login_times")
@@ -88,7 +89,7 @@ class RouterApi(var host: String = "192.168.8.1") {
             )
         }
         val sid = resp.optString("sessionId")
-        if (!resp.optBoolean("success", false) || sid.isBlank()) throw ApiException("Login failed")
+        if (!resp.optBoolean("success", false) || sid.isBlank()) { sessionId = ""; throw ApiException("Login failed") }
         sessionId = sid
     }
 
