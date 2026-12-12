@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import lk.thisara.s50control.data.XrayApi
+import lk.thisara.s50control.ui.ActionButton
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.ConfirmDialog
@@ -132,21 +133,15 @@ fun XrayScreen(vm: AppViewModel) {
 
         AppCard("Controls", Icons.Outlined.Bolt, Violet) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { run("VPN started") { vm.xray.start() } }, enabled = !busy && !connected,
-                    modifier = Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(containerColor = Emerald)) {
-                    Icon(Icons.Outlined.PlayArrow, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Start")
-                }
-                Button(onClick = { run("VPN stopped") { vm.xray.stop() } }, enabled = !busy && s?.xray == "running",
-                    modifier = Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(containerColor = Rose)) {
-                    Icon(Icons.Outlined.Stop, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Stop")
-                }
-                Button(onClick = { run("VPN restarted") { vm.xray.restart() } }, enabled = !busy,
-                    modifier = Modifier.weight(1f).height(48.dp), shape = MaterialTheme.shapes.medium,
-                    colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-                    Icon(Icons.Outlined.RestartAlt, null, Modifier.size(20.dp)); Spacer(Modifier.width(4.dp)); Text("Restart")
-                }
+                ActionButton("Start", Icons.Outlined.PlayArrow, Emerald,
+                    onClick = { run("VPN started") { vm.xray.start() } },
+                    enabled = !busy && !connected, modifier = Modifier.weight(1f))
+                ActionButton("Stop", Icons.Outlined.Stop, Rose,
+                    onClick = { run("VPN stopped") { vm.xray.stop() } },
+                    enabled = !busy && s?.xray == "running", modifier = Modifier.weight(1f))
+                ActionButton("Restart", Icons.Outlined.RestartAlt, Violet,
+                    onClick = { run("VPN restarted") { vm.xray.restart() } },
+                    enabled = !busy, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
             SettingRow(Icons.Outlined.Bolt, Amber, "Start on boot", "Connect automatically when the router restarts",
@@ -164,10 +159,10 @@ fun XrayScreen(vm: AppViewModel) {
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.action { ping = "…"; ping = vm.xray.ping() } },
-                    shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f)) { Text("Test latency") }
-                OutlinedButton(onClick = { vm.action { ip = "…"; ip = vm.xray.publicIp() } },
-                    shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f)) { Text("Check IP") }
+                ActionButton("Ping", Icons.Outlined.NetworkPing, Sky,
+                    onClick = { vm.action { ping = "…"; ping = vm.xray.ping() } }, modifier = Modifier.weight(1f))
+                ActionButton("Check IP", Icons.Outlined.Public, Fuchsia,
+                    onClick = { vm.action { ip = "…"; ip = vm.xray.publicIp() } }, modifier = Modifier.weight(1f))
             }
         }
 

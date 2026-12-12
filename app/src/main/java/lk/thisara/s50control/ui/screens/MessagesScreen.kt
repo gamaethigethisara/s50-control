@@ -2,6 +2,8 @@ package lk.thisara.s50control.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,12 +83,12 @@ fun MessagesScreen(vm: AppViewModel) {
                 if (tab == 0) IconButton(onClick = { reload++ }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = Color.White) }
             },
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 tabsList.forEachIndexed { i, (label, icon) ->
                     FilterChip(
                         selected = tab == i,
                         onClick = { tab = i },
-                        label = { Text(label) },
+                        label = { Text(label, maxLines = 1, softWrap = false) },
                         leadingIcon = { Icon(icon, null, Modifier.size(18.dp)) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Color.White.copy(alpha = 0.15f),
@@ -255,7 +257,7 @@ private fun UssdTab(vm: AppViewModel) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     quick.forEach { q -> SuggestionChip(onClick = { code = q }, label = { Text(q) }) }
                 }
                 Text("Codes differ between operators.", style = MaterialTheme.typography.labelSmall,
