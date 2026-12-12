@@ -204,20 +204,50 @@ private fun Stepper(value: Int, min: Int, max: Int, step: Int = 1, onChange: (In
     }
 }
 
+/** Router value + unit as shown in the dialog: GB values of 1024 or more are shown in TB. */
+private fun toDisplay(value: String, unit: String): Pair<String, String> {
+    val v = value.toDoubleOrNull() ?: return value to unit.ifBlank { "GB" }.uppercase()
+    val u = unit.ifBlank { "GB" }.uppercase()
+    return if (u == "GB" && v >= 1024) trimNum(v / 1024) to "TB" else trimNum(v) to u
+}
+
+/** Dialog value + unit converted to what the router accepts (MB or GB). TB becomes GB x 1024. */
+private fun toRouter(value: String, unit: String): Pair<String, String> {
+    val v = value.toDoubleOrNull() ?: 0.0
+    // Locale.US keeps a dot as the decimal separator, which the router expects.
+    return if (unit == "TB") String.format(java.util.Locale.US, "%.2f", v * 1024) to "GB"
+    else String.format(java.util.Locale.US, "%.2f", v) to unit
+}
+
+private fun inGb(value: String, unit: String): Double? {
+    val v = value.toDoubleOrNull() ?: return null
+    return when (unit) { "TB" -> v * 1024; "MB" -> v / 1024; else -> v }
+}
+
+private fun trimNum(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else "%.2f".format(v).trimEnd('0').trimEnd('.')
+
 /** The router's Traffic Settings: monthly statistics, limit, warning level and cut-off. */
 @Composable
 fun TrafficSettingsDialog(vm: AppViewModel, current: JSONObject, onDone: () -> Unit, onDismiss: () -> Unit) {
+    val initTotal = remember {
+        val raw = current.optString("usr_total_flow")
+        if ((raw.toDoubleOrNull() ?: 0.0) > 0) toDisplay(raw, current.optString("totalFlowUnit")) else "" to "GB"
+    }
+    val initUsed = remember { toDisplay(current.optString("sys_used_flow").ifBlank { "0" }, current.optString("usedFlowUnit")) }
     var on by remember { mutableStateOf(current.optString("flow_statistics_switch") == "1") }
-    var total by remember { mutableStateOf(current.optString("usr_total_flow").takeIf { (it.toDoubleOrNull() ?: 0.0) > 0 } ?: "") }
-    var totalUnit by remember { mutableStateOf(current.optString("totalFlowUnit").ifBlank { "GB" }.uppercase()) }
-    var used by remember { mutableStateOf(current.optString("sys_used_flow").ifBlank { "0" }) }
-    var usedUnit by remember { mutableStateOf(current.optString("usedFlowUnit").ifBlank { "GB" }.uppercase()) }
+    var total by remember { mutableStateOf(initTotal.first) }
+    var totalUnit by remember { mutableStateOf(initTotal.second) }
+    var used by remember { mutableStateOf(initUsed.first) }
+    var usedUnit by remember { mutableStateOf(initUsed.second) }
     var warn by remember { mutableStateOf(current.optString("usr_flow_warning_percent").takeIf { (it.toIntOrNull() ?: 0) > 0 } ?: "90") }
     var stop by remember { mutableStateOf(current.optString("internet_limit_switch") == "1") }
 
-    val totalOk = !on || (total.toDoubleOrNull()?.let { it >= 1 && it <= 9999 } == true)
+    // The router accepts a plan of 1 to 9999 in its own unit (MB or GB), so at most 9999 GB (about 9.76 TB).
+    val totalRouter = toRouter(total, totalUnit)
+    val totalOk = !on || (totalRouter.first.toDoubleOrNull()?.let { it >= 1 && it <= 9999 } == true)
     val warnOk = !on || (warn.toIntOrNull()?.let { it in 1..100 } == true)
     val usedOk = !on || used.toDoubleOrNull() != null
+    val planGb = inGb(total, totalUnit)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -231,37 +261,39 @@ fun TrafficSettingsDialog(vm: AppViewModel, current: JSONObject, onDone: () -> U
                 SwitchLine("Record monthly usage", on) { on = it }
                 if (on) {
                     Spacer(Modifier.height(10.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(total, { total = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Monthly plan") },
-                            singleLine = true, isError = !totalOk, modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        Spacer(Modifier.width(8.dp))
-                        UnitPicker(totalUnit) { totalUnit = it }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(used, { used = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Already used") },
-                            singleLine = true, isError = !usedOk, modifier = Modifier.weight(1f),
-                            supportingText = { Text("Correct it to match your operator") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-                        Spacer(Modifier.width(8.dp))
-                        UnitPicker(usedUnit) { usedUnit = it }
-                    }
-                    OutlinedTextField(warn, { warn = it.filter(Char::isDigit).take(3) }, label = { Text("Warn me at (%)") },
+                    OutlinedTextField(total, { total = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Monthly plan") },
+                        singleLine = true, isError = !totalOk, modifier = Modifier.fillMaxWidth(),
+                        supportingText = {
+                            Text(if (totalOk) (if (totalUnit == "TB" && planGb != null) "Saved on the router as ${trimNum(planGb)} GB" else "MB, GB or TB")
+                                else "Use 1–9999 MB/GB, or up to 9.76 TB")
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    UnitPicker(totalUnit, listOf("MB", "GB", "TB")) { totalUnit = it }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(used, { used = it.filter { c -> c.isDigit() || c == '.' } }, label = { Text("Already used") },
+                        singleLine = true, isError = !usedOk, modifier = Modifier.fillMaxWidth(),
+                        supportingText = { Text("Correct it to match your operator") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    UnitPicker(usedUnit, listOf("MB", "GB", "TB")) { usedUnit = it }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(warn, { warn = it.filter(Char::isDigit).take(3) }, label = { Text("Remind me at (%)") },
                         singleLine = true, isError = !warnOk, modifier = Modifier.fillMaxWidth(),
+                        supportingText = {
+                            val w = warn.toIntOrNull()
+                            if (planGb != null && w != null && w in 1..100) Text("About ${trimNum(planGb * w / 100)} GB")
+                        },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     Spacer(Modifier.height(8.dp))
-                    SwitchLine("Stop internet at the limit", stop) { stop = it }
+                    SwitchLine("Stop internet at the reminder level", stop) { stop = it }
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = {
+                val (t, tu) = if (total.isBlank()) current.optString("usr_total_flow") to current.optString("totalFlowUnit").ifBlank { "GB" } else totalRouter
+                val (u, uu) = toRouter(used.ifBlank { "0" }, usedUnit)
                 vm.action("Traffic settings saved") {
-                    vm.router {
-                        setFlowStats(current, on, total.ifBlank { current.optString("usr_total_flow") }, totalUnit,
-                            used.ifBlank { "0" }, usedUnit, warn.ifBlank { "90" }, stop)
-                    }
+                    vm.router { setFlowStats(current, on, t, tu, u, uu, warn.ifBlank { "90" }, stop) }
                     onDone()
                 }
                 onDismiss()
@@ -273,8 +305,7 @@ fun TrafficSettingsDialog(vm: AppViewModel, current: JSONObject, onDone: () -> U
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UnitPicker(unit: String, onChange: (String) -> Unit) {
-    val options = listOf("MB", "GB")
+private fun UnitPicker(unit: String, options: List<String>, onChange: (String) -> Unit) {
     SingleChoiceSegmentedButtonRow {
         options.forEachIndexed { i, u ->
             SegmentedButton(selected = unit == u, onClick = { onChange(u) },

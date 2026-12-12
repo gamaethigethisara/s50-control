@@ -77,13 +77,14 @@ import org.json.JSONObject
 /** Router values in MB (as the router reports them) shown as MB or GB. */
 private fun mbText(mb: Double?): String = when {
     mb == null -> "—"
+    mb >= 1024 * 1024 -> "%.2f TB".format(mb / (1024 * 1024))
     mb >= 1024 -> "%.2f GB".format(mb / 1024)
     else -> "%.1f MB".format(mb)
 }
 
 private fun withUnit(value: String, unit: String): Double? {
     val v = value.toDoubleOrNull() ?: return null
-    return when (unit.uppercase()) { "GB" -> v * 1024; "KB" -> v / 1024; else -> v }
+    return when (unit.uppercase()) { "TB" -> v * 1024 * 1024; "GB" -> v * 1024; "KB" -> v / 1024; else -> v }
 }
 
 @Composable
