@@ -43,6 +43,11 @@ class Prefs(context: Context) {
         get() = prefs.getString("band_locked", "") ?: ""
         set(v) = prefs.edit().putString("band_locked", v).apply()
 
+    /** Appearance: "system", "light" or "dark". */
+    var themeMode: String
+        get() = prefs.getString("theme_mode", "system") ?: "system"
+        set(v) = prefs.edit().putString("theme_mode", v).apply()
+
     var remember: Boolean
         get() = prefs.getBoolean("remember", true)
         set(v) = prefs.edit().putBoolean("remember", v).apply()

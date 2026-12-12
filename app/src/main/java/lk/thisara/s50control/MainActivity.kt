@@ -66,8 +66,8 @@ class MainActivity : ComponentActivity() {
         // Light status-bar icons, since every screen starts with a coloured header.
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT))
         setContent {
-            S50Theme {
-                val vm: AppViewModel = viewModel()
+            val vm: AppViewModel = viewModel()
+            S50Theme(vm.themeMode) {
                 if (!vm.loggedIn) LoginScreen(vm) else MainShell(vm)
                 UpdateDialog(vm)
             }

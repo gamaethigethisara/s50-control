@@ -91,6 +91,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         lastRx = rxBytes; lastTx = txBytes; lastAt = now
     }
 
+    /** Appearance setting: "system", "light" or "dark". */
+    var themeMode by mutableStateOf(prefs.themeMode)
+        private set
+
+    fun updateThemeMode(mode: String) {
+        themeMode = mode
+        prefs.themeMode = mode
+    }
+
     /** Short message shown in a snackbar. */
     var toast by mutableStateOf<String?>(null)
 

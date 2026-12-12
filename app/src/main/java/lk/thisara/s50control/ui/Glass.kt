@@ -2,7 +2,6 @@ package lk.thisara.s50control.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import lk.thisara.s50control.ui.theme.LocalIsDark
 
 /**
  * A light touch of glass on the original design: plain app background, solid cards,
@@ -31,7 +31,7 @@ fun glassCardColors(): CardColors = CardDefaults.cardColors(containerColor = Mat
 /** Thin light edge. */
 @Composable
 fun glassBorder(): BorderStroke {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDark.current
     return BorderStroke(1.dp, Brush.linearGradient(
         if (dark) listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.02f))
         else listOf(Color(0xFFE2E8F0), Color(0xFFF1F5F9)),
@@ -41,7 +41,7 @@ fun glassBorder(): BorderStroke {
 /** Faint highlight across the top of a card. */
 @Composable
 fun glassHighlight(): Brush {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalIsDark.current
     return Brush.verticalGradient(
         listOf(Color.White.copy(alpha = if (dark) 0.04f else 0.0f), Color.Transparent),
     )

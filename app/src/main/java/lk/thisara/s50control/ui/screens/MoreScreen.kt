@@ -16,6 +16,16 @@ import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Hub
+import lk.thisara.s50control.ui.theme.Violet
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Palette
 import org.json.JSONObject
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.SignalCellularAlt
@@ -213,6 +223,13 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
                 trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
         }
 
+        AppCard("Appearance", Icons.Outlined.Palette, Violet) {
+            Text("Choose how the app looks.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            ThemePicker(vm.themeMode) { vm.updateThemeMode(it) }
+        }
+
         UpdateCard(vm)
 
         AppCard("Device", Icons.Outlined.RestartAlt, Rose) {
@@ -311,5 +328,25 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
             onConfirm = { vm.logout() },
             onDismiss = { confirmLogout = false },
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ThemePicker(mode: String, onChange: (String) -> Unit) {
+    val options = listOf(
+        Triple("system", "System", Icons.Outlined.PhoneAndroid),
+        Triple("light", "Light", Icons.Outlined.LightMode),
+        Triple("dark", "Dark", Icons.Outlined.DarkMode),
+    )
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        options.forEachIndexed { i, (value, label, icon) ->
+            SegmentedButton(
+                selected = mode == value,
+                onClick = { onChange(value) },
+                shape = SegmentedButtonDefaults.itemShape(i, options.size),
+                icon = { Icon(icon, null, Modifier.size(18.dp)) },
+            ) { Text(label) }
+        }
     }
 }
