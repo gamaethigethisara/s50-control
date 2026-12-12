@@ -139,7 +139,6 @@ fun HomeScreen(vm: AppViewModel) {
         sys?.let { item { InternetCard(it) } }
         dev?.let { item { HealthCard(Health.from(it), vm.cpuHistory, vm.memHistory) } }
         item { DevicesCard(clients) }
-        dev?.let { item { DeviceCard(it) } }
         item { Spacer(Modifier.height(16.dp)) }
     }
 }
@@ -215,21 +214,6 @@ private fun DevicesCard(clients: List<Client>) {
                 StatusPill(if (c.iface.equals("wlan", true)) "Wi-Fi" else c.iface.uppercase().ifBlank { "LAN" }, Teal)
             }
         }
-    }
-}
-
-@Composable
-private fun DeviceCard(d: JSONObject) {
-    AppCard("Router details", Icons.Outlined.Info, Violet) {
-        InfoRow("Model", d.optString("board_type"))
-        InfoRow("Firmware", d.optString("real_fwversion"))
-        InfoRow("Modem firmware", d.optString("module_softver"))
-        InfoRow("Hardware", d.optString("hwversion"))
-        InfoRow("Serial number", d.optString("device_sn"))
-        InfoRow("IMEI", d.optString("module_imei"))
-        InfoRow("ICCID", d.optString("ICCID"))
-        InfoRow("Operating system", d.optString("system_version"))
-        InfoRow("Build date", d.optString("build_date").replace("_", " "))
     }
 }
 
