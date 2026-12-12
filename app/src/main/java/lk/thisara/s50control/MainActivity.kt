@@ -134,7 +134,7 @@ private fun MainShell(vm: AppViewModel) {
             composable("home") { HomeScreen(vm) }
             composable("wifi") { WifiScreen(vm) }
             composable("xray") { XrayScreen(vm) }
-            composable("data") { DataScreen(vm) }
+            composable("data") { DataScreen(vm, nav) }
             composable("messages") { MessagesScreen(vm, onBack = { nav.popBackStack() }) }
             composable("more") { MoreScreen(vm, nav) }
             composable("advanced") { AdvancedViewerScreen(vm, onBack = { nav.popBackStack() }) }

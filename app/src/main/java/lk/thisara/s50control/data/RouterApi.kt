@@ -273,6 +273,7 @@ object Cmd {
     const val SMS_SEND = 13
     const val SMS_DELETE = 14
     const val SYS_LOG = 17
+    const val FLOW_INFO = 18
     const val LOGIN = 100
     const val LOGOUT = 101
     const val WPS_CONFIG = 132
@@ -281,6 +282,7 @@ object Cmd {
     const val ROUTER_TABLE = 164
     const val NETWORK_TOOLS = 168
     const val SYS_INFO_NETWORK = 205
+    const val FLOW_MONITORING = 203
     const val DEVICE_INFO = 207
     const val LAN_INFO = 208
     const val WIRELESS5G_CONFIG = 211

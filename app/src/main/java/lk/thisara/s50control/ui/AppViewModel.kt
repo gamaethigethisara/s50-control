@@ -12,7 +12,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import lk.thisara.s50control.data.BandLocker
-import lk.thisara.s50control.data.DataPlan
 import lk.thisara.s50control.data.Prefs
 import lk.thisara.s50control.data.RouterApi
 import lk.thisara.s50control.data.Updater
@@ -54,12 +53,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- Traffic poller: runs while signed in, feeds speed and data usage ----------
-    val dataPlan = DataPlan(app)
     /** Latest router status (cmd 0), refreshed every 2 seconds while signed in. */
     var sys by mutableStateOf<org.json.JSONObject?>(null)
-        private set
-    /** Bumped on every reading so screens showing data-plan numbers recompose. */
-    var usageTick by mutableStateOf(0)
         private set
     private var poller: Job? = null
 
@@ -71,20 +66,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     sys = j
                     val rx = j.optString("wanRxBytes").toLongOrNull()
                     val tx = j.optString("wanTxBytes").toLongOrNull()
-                    if (rx != null && tx != null) {
-                        addTrafficSample(rx, tx, 60)
-                        dataPlan.addReading(rx, tx)
-                        usageTick++
-                    }
+                    if (rx != null && tx != null) addTrafficSample(rx, tx, 60)
                 }
                 delay(2_000)
             }
         }
-    }
-
-    override fun onCleared() {
-        dataPlan.save()
-        super.onCleared()
     }
 
     // ---------- Live speed (from the router's WAN byte counters) ----------
@@ -155,7 +141,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun logout() {
         viewModelScope.launch {
             poller?.cancel()
-            dataPlan.save()
             api.logout()
             prefs.password = ""
             loggedIn = false
