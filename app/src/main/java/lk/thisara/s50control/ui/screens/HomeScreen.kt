@@ -143,7 +143,6 @@ fun HomeScreen(vm: AppViewModel) {
         if (s == null && error == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp)) }
         error?.let { item { ErrorBanner(it) } }
 
-        item { SpeedCard(vm.speedDown, vm.speedUp, vm.speedDownHistory, vm.speedUpHistory) }
         s?.let { item { SignalCard(it) } }
         sys?.let { item { InternetCard(it) } }
         dev?.let { item { HealthCard(Health.from(it), vm.cpuHistory, vm.memHistory) } }
