@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.rememberAppVisible
 import lk.thisara.s50control.ui.ErrorBanner
 import lk.thisara.s50control.ui.GradientHeader
 import lk.thisara.s50control.ui.HeaderStat
@@ -89,7 +90,9 @@ fun DataScreen(vm: AppViewModel) {
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(reload) {
+    val visible = rememberAppVisible()
+    LaunchedEffect(reload, visible) {
+        if (!visible) return@LaunchedEffect
         // Figures refresh every 10 seconds.
         while (true) {
             try {

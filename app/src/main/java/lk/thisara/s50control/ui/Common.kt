@@ -34,6 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -298,6 +300,17 @@ fun routerMb(mb: Double?): String = when {
     mb >= 1024.0 * 1024 -> "%.2f TB".format(mb / (1024.0 * 1024))
     mb >= 1024 -> "%.2f GB".format(mb / 1024)
     else -> "%.2f MB".format(mb)
+}
+
+/**
+ * True while the app is on screen. Polling loops key on this so they stop when the app
+ * goes to the background (saves battery and data) and resume when it comes back.
+ */
+@Composable
+fun rememberAppVisible(): Boolean {
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val state by owner.lifecycle.currentStateFlow.collectAsState()
+    return state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
 }
 
 fun formatBytes(bytes: Double): String = when {

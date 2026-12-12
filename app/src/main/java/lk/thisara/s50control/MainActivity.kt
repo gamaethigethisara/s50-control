@@ -41,6 +41,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.rememberAppVisible
 import lk.thisara.s50control.ui.GlassBackground
 import lk.thisara.s50control.ui.UpdateDialog
 import lk.thisara.s50control.ui.screens.AdvancedViewerScreen
@@ -89,6 +90,8 @@ private val tabs = listOf(
 private fun MainShell(vm: AppViewModel) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
+    val visible = rememberAppVisible()
+    LaunchedEffect(visible) { vm.setAppVisible(visible) }
     val toast = vm.toast
     LaunchedEffect(toast) {
         if (toast != null) {

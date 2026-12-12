@@ -51,8 +51,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var poller: Job? = null
 
+    private var appVisible = true
+
+    /** Called from the UI: polling runs only while the app is on screen. */
+    fun setAppVisible(visible: Boolean) {
+        if (visible == appVisible) return
+        appVisible = visible
+        if (!loggedIn) return
+        if (visible) startPoller() else { poller?.cancel(); poller = null }
+    }
+
     private fun startPoller() {
         poller?.cancel()
+        if (!appVisible) return
         poller = viewModelScope.launch {
             while (isActive) {
                 runCatching { router { sysInfo() } }.onSuccess { j ->

@@ -57,6 +57,7 @@ import lk.thisara.s50control.data.XrayApi
 import lk.thisara.s50control.ui.ActionButton
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.rememberAppVisible
 import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.ui.EmptyState
 import lk.thisara.s50control.ui.ErrorBanner
@@ -89,7 +90,9 @@ fun XrayScreen(vm: AppViewModel) {
     var deleteTarget by remember { mutableStateOf<XrayApi.Profile?>(null) }
     var log by remember { mutableStateOf("") }
 
-    LaunchedEffect(refresh) {
+    val visible = rememberAppVisible()
+    LaunchedEffect(refresh, visible) {
+        if (!visible) return@LaunchedEffect
         runCatching { profiles = vm.xray.profiles() }
         while (true) {
             try { status = vm.xray.status(); error = null }

@@ -53,6 +53,7 @@ import kotlinx.coroutines.delay
 import lk.thisara.s50control.data.BandLocker
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.rememberAppVisible
 import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.ui.ErrorBanner
 import lk.thisara.s50control.ui.GradientHeader
@@ -78,7 +79,9 @@ fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
     var confirmLock by remember { mutableStateOf(false) }
     var confirmUnlock by remember { mutableStateOf(false) }
 
-    LaunchedEffect(reload) {
+    val visible = rememberAppVisible()
+    LaunchedEffect(reload, visible) {
+        if (!visible) return@LaunchedEffect
         try {
             val st = vm.router { locker.read() }
             state = st

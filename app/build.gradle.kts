@@ -45,10 +45,12 @@ android {
         }
         release {
             // Not debuggable; signed with the same stable key, so it updates the installed app.
-            isMinifyEnabled = false
+            // R8 shrinks and optimises the code; unused resources are dropped too.
+            isMinifyEnabled = true
+            isShrinkResources = true
             isDebuggable = false
             if (hasStableKey) signingConfig = signingConfigs.getByName("stable")
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     compileOptions {
@@ -83,5 +85,8 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Installs the baseline profiles shipped with Compose, so screens open and scroll smoothly
+    // from the first launch even though the app isn't installed from Play.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

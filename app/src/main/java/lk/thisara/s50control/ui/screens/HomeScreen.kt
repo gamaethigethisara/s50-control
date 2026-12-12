@@ -48,10 +48,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import lk.thisara.s50control.data.Client
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.rememberAppVisible
 import lk.thisara.s50control.ui.EmptyState
 import lk.thisara.s50control.ui.ErrorBanner
 import lk.thisara.s50control.ui.GradientHeader
@@ -82,18 +85,28 @@ fun HomeScreen(vm: AppViewModel) {
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(tick) {
-        // Live values, including CPU and memory, refresh every 5 seconds.
+    val visible = rememberAppVisible()
+    LaunchedEffect(tick, visible) {
+        if (!visible) return@LaunchedEffect
+        // Signal and devices every 5 s, router health every 15 s; requests run in parallel.
+        var round = 0
         while (true) {
             try {
-                val d = vm.router { deviceInfo() }
-                dev = d
-                signal = vm.router { signal() }
-                clients = vm.router { clients() }
+                coroutineScope {
+                    val sig = async { vm.router { signal() } }
+                    val cl = async { vm.router { clients() } }
+                    val dv = if (dev == null || round % 3 == 0) async { vm.router { deviceInfo() } } else null
+                    signal = sig.await()
+                    clients = cl.await()
+                    dv?.let { dev = it.await() }
+                }
                 error = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = AppViewModel.friendly(e)
             }
+            round++
             delay(5_000)
         }
     }
