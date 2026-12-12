@@ -104,25 +104,6 @@ fun HealthCard(h: Health) {
             Gauge("Memory", h.memPercent, "${mb(h.memUsedKb)} used")
             Gauge("Storage", h.flashPercent, "${mb(h.flashFreeKb)} free")
         }
-
-        Spacer(Modifier.height(4.dp))
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(10.dp))
-
-        UsageBar("Memory", h.memPercent,
-            "${mb(h.memUsedKb)} in use · ${mb(h.memFreeKb)} free · ${mb(h.memCacheKb)} cache · ${mb(h.memTotalKb)} total")
-        Spacer(Modifier.height(10.dp))
-        UsageBar("Storage", h.flashPercent, "${mb(h.flashUsedKb)} used of ${mb(h.flashTotalKb)}")
-        Spacer(Modifier.height(10.dp))
-        if (h.load1 != null) {
-            Text("System load (1 · 5 · 15 min)", style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("%.2f · %.2f · %.2f".format(h.load1, h.load5 ?: 0f, h.load15 ?: 0f),
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text("How many tasks were waiting for the processor on average. Higher means the router is busier.",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -149,25 +130,6 @@ private fun Gauge(label: String, percent: Float?, caption: String) {
         Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         Text(caption, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun UsageBar(label: String, percent: Float?, detail: String) {
-    val color = levelColor(percent)
-    val fraction by animateFloatAsState(((percent ?: 0f) / 100f).coerceIn(0f, 1f), tween(700), label = "bar")
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(if (percent == null) "—" else "${percent.toInt()}%", style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold, color = color)
-        }
-        Spacer(Modifier.height(4.dp))
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(color.copy(alpha = 0.15f))) {
-            Box(Modifier.fillMaxWidth(fraction).height(8.dp).clip(CircleShape).background(color))
-        }
-        Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 3.dp))
     }
 }
 
