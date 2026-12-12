@@ -246,13 +246,15 @@ class RouterApi(var host: String = "192.168.8.1") {
     suspend fun flowStats(): JSONObject = call(Cmd.FLOW_STATISTICS)
     /** Same fields the router's Traffic Settings page sends; unknown ones keep their current values. */
     suspend fun setFlowStats(current: JSONObject, on: Boolean, total: String, totalUnit: String,
-                             used: String, usedUnit: String, warnPercent: String, stopAtLimit: Boolean) = post(
+                             used: String, usedUnit: String, warnPercent: String, stopAtLimit: Boolean,
+                             usedEdited: Boolean = false) = post(
         Cmd.FLOW_STATISTICS, mapOf(
             "flow_statistics_switch" to if (on) "1" else "0",
             "usr_total_flow" to total, "totalFlowUnit" to totalUnit,
             "sys_used_flow" to used, "usedFlowUnit" to usedUnit,
             "usr_flow_warning_percent" to warnPercent,
-            "usr_set_used_flow_switch" to current.optString("usr_set_used_flow_switch", "0"),
+            // The router's page sets this to "1" when the user corrects the used amount by hand.
+            "usr_set_used_flow_switch" to if (usedEdited) "1" else current.optString("usr_set_used_flow_switch", "0"),
             "internet_limit_switch" to if (stopAtLimit) "1" else "0",
             "sysSmsSwitch" to current.optString("sysSmsSwitch", "0"),
             "sysPhone" to current.optString("sysPhone", ""),

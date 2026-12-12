@@ -293,7 +293,8 @@ fun TrafficSettingsDialog(vm: AppViewModel, current: JSONObject, onDone: () -> U
                 val (t, tu) = if (total.isBlank()) current.optString("usr_total_flow") to current.optString("totalFlowUnit").ifBlank { "GB" } else totalRouter
                 val (u, uu) = toRouter(used.ifBlank { "0" }, usedUnit)
                 vm.action("Traffic settings saved") {
-                    vm.router { setFlowStats(current, on, t, tu, u, uu, warn.ifBlank { "90" }, stop) }
+                    val edited = used != initUsed.first || usedUnit != initUsed.second
+                    vm.router { setFlowStats(current, on, t, tu, u, uu, warn.ifBlank { "90" }, stop, usedEdited = edited) }
                     onDone()
                 }
                 onDismiss()
