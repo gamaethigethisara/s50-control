@@ -2,6 +2,8 @@
 
 An Android app for managing the **ZLT S50 4G router** (Raviya Unlock firmware 1.10.1), built with Kotlin and Jetpack Compose.
 
+**Developer:** Thisara Sandeepa
+
 ## Download
 Every push to `main` is built by GitHub Actions. Get the latest APK from the
 [Releases page](../../releases/latest), open it on your phone and allow "Install unknown apps" if asked.

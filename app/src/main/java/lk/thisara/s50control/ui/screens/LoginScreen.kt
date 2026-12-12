@@ -154,7 +154,10 @@ fun LoginScreen(vm: AppViewModel) {
                 Text("Your phone must be connected to the router's Wi-Fi.",
                     style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
             }
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(28.dp))
+            Text("Developed by Thisara Sandeepa", style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.75f))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }

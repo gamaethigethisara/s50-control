@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.CellTower
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Security
@@ -42,6 +43,7 @@ import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.ui.GradientHeader
+import lk.thisara.s50control.ui.InfoRow
 import lk.thisara.s50control.ui.SettingRow
 import lk.thisara.s50control.ui.UpdateCard
 import lk.thisara.s50control.ui.theme.Amber
@@ -138,12 +140,18 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
                 onClick = { confirmLogout = true })
         }
 
-        Text(
-            "S50 Control ${vm.updater.currentVersion}",
-            style = MaterialTheme.typography.labelSmall,
-            color = Slate,
-            modifier = Modifier.fillMaxWidth().padding(20.dp),
-        )
+        AppCard("About", Icons.Outlined.Info, Indigo) {
+            InfoRow("App", "S50 Control")
+            InfoRow("Version", vm.updater.currentVersion)
+            InfoRow("Developer", "Thisara Sandeepa")
+            InfoRow("Router", "ZLT S50 4G")
+        }
+
+        Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("S50 Control ${vm.updater.currentVersion}", style = MaterialTheme.typography.labelSmall, color = Slate)
+            Text("Developed by Thisara Sandeepa", style = MaterialTheme.typography.labelSmall, color = Slate)
+            Text("© 2026 Thisara Sandeepa. All rights reserved.", style = MaterialTheme.typography.labelSmall, color = Slate)
+        }
         Spacer(Modifier.height(8.dp))
     }
 
