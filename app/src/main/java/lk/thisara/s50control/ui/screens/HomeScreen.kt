@@ -118,6 +118,10 @@ fun HomeScreen(vm: AppViewModel) {
                         if (connected) Good else Poor, onGradient = true)
                     Spacer(Modifier.width(10.dp))
                     SignalBars(s?.optString("signal_lvl")?.toIntOrNull() ?: 0)
+                    bandLabel(s)?.let { label ->
+                        Spacer(Modifier.width(10.dp))
+                        BandPill(label)
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -242,6 +246,32 @@ private fun MeterRow(label: String, value: Int?, min: Int, max: Int, color: Colo
         Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(color.copy(alpha = 0.15f))) {
             Box(Modifier.fillMaxWidth(fraction).height(8.dp).clip(RoundedCornerShape(4.dp)).background(color))
         }
+    }
+}
+
+/**
+ * Serving band(s) from the signal reply: "currentband" is "3" or "3-8" (primary-secondary).
+ * With carrier aggregation active (ca_state = 1) every aggregated band is shown with "CA".
+ */
+private fun bandLabel(s: JSONObject?): String? {
+    if (s == null) return null
+    val bands = s.optString("currentband").split("-", ",", "+").mapNotNull { it.trim().toIntOrNull() }.distinct()
+    if (bands.isEmpty()) return null
+    val ca = s.optString("ca_state") == "1"
+    return if (ca && bands.size > 1) bands.joinToString(" + ") { "B$it" } + " · CA"
+    else if (ca) "B${bands.first()} · CA" else "B${bands.first()}"
+}
+
+@Composable
+private fun BandPill(label: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.2f))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.CellTower, null, tint = Color.White, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
