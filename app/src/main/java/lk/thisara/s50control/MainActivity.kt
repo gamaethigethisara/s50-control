@@ -41,6 +41,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import lk.thisara.s50control.ui.AppViewModel
+import lk.thisara.s50control.ui.UpdateDialog
 import lk.thisara.s50control.ui.screens.AdvancedViewerScreen
 import lk.thisara.s50control.ui.screens.HomeScreen
 import lk.thisara.s50control.ui.screens.LoginScreen
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
             S50Theme {
                 val vm: AppViewModel = viewModel()
                 if (!vm.loggedIn) LoginScreen(vm) else MainShell(vm)
+                UpdateDialog(vm)
             }
         }
     }

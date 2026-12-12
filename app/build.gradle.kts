@@ -4,6 +4,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// GitHub Actions passes -PbuildNumber=<run number>, so every build gets a higher versionCode
+// and the in-app updater can tell which build is newer.
+val buildNumber = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
+
 android {
     namespace = "lk.thisara.s50control"
     compileSdk = 35
@@ -12,13 +16,36 @@ android {
         applicationId = "lk.thisara.s50control"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = buildNumber
+        versionName = "1.2.$buildNumber"
+        buildConfigField("String", "UPDATE_REPO", "\"gamaethigethisara/s50-control\"")
+    }
+
+    // One fixed key for every build: Android only installs an update when it is signed
+    // with the same key as the installed app. The key is never stored in the repository;
+    // GitHub Actions decodes it from the S50_KEYSTORE_B64 / S50_KEYSTORE_PASSWORD secrets.
+    val keystorePath = System.getenv("S50_KEYSTORE_FILE")
+    val keystorePassword = System.getenv("S50_KEYSTORE_PASSWORD")
+    val hasStableKey = !keystorePath.isNullOrBlank() && !keystorePassword.isNullOrBlank() && file(keystorePath).exists()
+    signingConfigs {
+        if (hasStableKey) {
+            create("stable") {
+                storeFile = file(keystorePath!!)
+                storePassword = keystorePassword
+                keyAlias = "s50"
+                keyPassword = keystorePassword
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            // Without the secret (for example a local build) the normal debug key is used.
+            if (hasStableKey) signingConfig = signingConfigs.getByName("stable")
+        }
         release {
             isMinifyEnabled = false
+            if (hasStableKey) signingConfig = signingConfigs.getByName("stable")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
@@ -31,6 +58,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

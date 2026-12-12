@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import lk.thisara.s50control.data.Prefs
 import lk.thisara.s50control.data.RouterApi
+import lk.thisara.s50control.data.Updater
 import lk.thisara.s50control.data.XrayApi
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -16,6 +17,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     val api = RouterApi(prefs.host)
     val xray = XrayApi(prefs.host)
+    val updater = Updater(app)
+
+    // ---------- App updates ----------
+    var update by mutableStateOf<Updater.Release?>(null)
+        private set
+    var checkingUpdate by mutableStateOf(false)
+        private set
+    /** Download progress 0..1 while an update downloads, otherwise null. */
+    var downloadProgress by mutableStateOf<Float?>(null)
+        private set
+    /** True once the person closed the update prompt; the Settings card still offers it. */
+    var updatePromptDismissed by mutableStateOf(false)
 
     var loggedIn by mutableStateOf(false)
         private set
@@ -31,6 +44,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var lastPass = ""
 
     init {
+        checkForUpdates(manual = false)
         if (prefs.remember && prefs.password.isNotEmpty()) {
             login(prefs.host, prefs.username, prefs.password, true)
         }
@@ -87,6 +101,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (success != null) toast = success
             } catch (e: Exception) {
                 toast = friendly(e)
+            }
+        }
+    }
+
+    fun checkForUpdates(manual: Boolean) {
+        if (checkingUpdate) return
+        checkingUpdate = true
+        viewModelScope.launch {
+            try {
+                update = updater.checkForUpdate()
+                if (manual) {
+                    updatePromptDismissed = false
+                    if (update == null) toast = "You're on the latest version"
+                }
+            } catch (e: Exception) {
+                if (manual) toast = "Couldn't check for updates. Check your internet connection."
+            } finally {
+                checkingUpdate = false
+            }
+        }
+    }
+
+    fun downloadAndInstall() {
+        val release = update ?: return
+        if (downloadProgress != null) return
+        if (!updater.canInstall()) {
+            toast = "Allow installs from S50 Control, then tap Update again"
+            runCatching { updater.openInstallPermissionSettings() }
+            return
+        }
+        downloadProgress = 0f
+        viewModelScope.launch {
+            try {
+                val apk = updater.download(release) { p -> downloadProgress = p }
+                updater.install(apk)
+            } catch (e: Exception) {
+                toast = "Download failed. " + (e.message ?: "Try again.")
+            } finally {
+                downloadProgress = null
             }
         }
     }

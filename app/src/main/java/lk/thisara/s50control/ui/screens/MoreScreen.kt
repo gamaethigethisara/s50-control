@@ -43,6 +43,7 @@ import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.ui.GradientHeader
 import lk.thisara.s50control.ui.SettingRow
+import lk.thisara.s50control.ui.UpdateCard
 import lk.thisara.s50control.ui.theme.Amber
 import lk.thisara.s50control.ui.theme.Emerald
 import lk.thisara.s50control.ui.theme.Gradients
@@ -125,6 +126,8 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
                 trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
         }
 
+        UpdateCard(vm)
+
         AppCard("Device", Icons.Outlined.RestartAlt, Rose) {
             SettingRow(Icons.Outlined.RestartAlt, Amber, "Restart router",
                 "Internet and Wi-Fi will be down for 1–2 minutes",
@@ -136,7 +139,7 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         }
 
         Text(
-            "S50 Control 1.1",
+            "S50 Control ${vm.updater.currentVersion}",
             style = MaterialTheme.typography.labelSmall,
             color = Slate,
             modifier = Modifier.fillMaxWidth().padding(20.dp),

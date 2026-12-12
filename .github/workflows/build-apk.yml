@@ -23,11 +23,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Restore signing key
+        env:
+          S50_KEYSTORE_B64: ${{ secrets.S50_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$S50_KEYSTORE_B64" ]; then
+            echo "::warning::S50_KEYSTORE_B64 secret is not set; this build uses a temporary key and cannot update an installed app."
+          else
+            echo "$S50_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/s50-signing.jks"
+            echo "S50_KEYSTORE_FILE=$RUNNER_TEMP/s50-signing.jks" >> "$GITHUB_ENV"
+          fi
+
       - name: Build debug APK
+        env:
+          S50_KEYSTORE_PASSWORD: ${{ secrets.S50_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleDebug --stacktrace 2>&1 | tee build.log
+          ./gradlew assembleDebug -PbuildNumber=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
           cp app/build/outputs/apk/debug/app-debug.apk S50Control.apk
 
       - name: Save build log on failure
@@ -56,9 +69,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: S50 Control build ${{ github.run_number }}
+          name: S50 Control 1.2.${{ github.run_number }}
           body: |
-            Phone eken `S50Control.apk` download karala install karanna.
-            (Settings eken "Install unknown apps" allow karanna ona wenna puluwan.)
+            ${{ github.event.head_commit.message }}
+
+            Install: download S50Control.apk on your phone and open it, or use Settings → App updates inside the app.
           files: S50Control.apk
           make_latest: true
