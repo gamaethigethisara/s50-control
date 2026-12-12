@@ -157,18 +157,6 @@ private fun SignalCard(s: JSONObject) {
         Spacer(Modifier.height(12.dp))
         MeterRow("Signal strength", rsrp, -120, -70, rsrpColor(rsrp) ?: Indigo)
         MeterRow("Signal quality", sinr, -5, 25, sinrColor(sinr) ?: Indigo)
-        Spacer(Modifier.height(6.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(6.dp))
-        InfoRow("Network", s.optString("network_type_str"))
-        InfoRow("Band", "B${s.optString("currentband").replace("-", " + B")}  •  ${s.optString("bandwidth")} MHz")
-        InfoRow("Cell ID / PCI", "${s.optString("CELL_ID")} / ${s.optString("PCI")}")
-        InfoRow("eNodeB ID", s.optString("ENODEBID"))
-        InfoRow("EARFCN", s.optString("FREQ"))
-        InfoRow("RSSI", "${s.optString("RSSI")} dBm")
-        if (s.optString("ca_state") == "1") {
-            InfoRow("Carrier aggregation", "Active • PCI ${s.optString("ca_pci")} • ${s.optString("ca_rsrp")} dBm")
-        }
     }
 }
 
