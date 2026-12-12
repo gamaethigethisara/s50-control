@@ -34,14 +34,14 @@ jobs:
             echo "S50_KEYSTORE_FILE=$RUNNER_TEMP/s50-signing.jks" >> "$GITHUB_ENV"
           fi
 
-      - name: Build debug APK
+      - name: Build release APK
         env:
           S50_KEYSTORE_PASSWORD: ${{ secrets.S50_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleDebug -PbuildNumber=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
-          cp app/build/outputs/apk/debug/app-debug.apk S50Control.apk
+          ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
+          cp app/build/outputs/apk/release/app-release.apk S50Control.apk
 
       - name: Save build log on failure
         if: failure()

@@ -7,14 +7,20 @@ import androidx.security.crypto.MasterKey
 
 /** Stores sign-in details encrypted on the phone (Android Keystore). */
 class Prefs(context: Context) {
-    private val prefs: SharedPreferences = runCatching {
+    private val secure: SharedPreferences? = runCatching {
         val key = MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build()
         EncryptedSharedPreferences.create(
             context, "s50_secure", key,
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
         )
-    }.getOrElse { context.getSharedPreferences("s50_plain", Context.MODE_PRIVATE) }
+    }.getOrNull()
+
+    /** False when the phone's keystore can't be used; the password is then never saved. */
+    val canStorePassword: Boolean get() = secure != null
+
+    // Non-secret settings fall back to normal storage; the password never does.
+    private val prefs: SharedPreferences = secure ?: context.getSharedPreferences("s50_plain", Context.MODE_PRIVATE)
 
     var host: String
         get() = prefs.getString("host", "192.168.8.1") ?: "192.168.8.1"
@@ -25,8 +31,8 @@ class Prefs(context: Context) {
         set(v) = prefs.edit().putString("user", v).apply()
 
     var password: String
-        get() = prefs.getString("pass", "") ?: ""
-        set(v) = prefs.edit().putString("pass", v).apply()
+        get() = secure?.getString("pass", "") ?: ""
+        set(v) { secure?.edit()?.putString("pass", v)?.apply() }
 
     /** Band lock method found on this modem ("qnwprefcfg", "qcfg" or "none"). */
     var bandMethod: String

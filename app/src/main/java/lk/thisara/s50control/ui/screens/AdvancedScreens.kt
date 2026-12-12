@@ -245,7 +245,13 @@ fun WebPanelScreen(vm: AppViewModel, onBack: () -> Unit) {
                     settings.loadWithOverviewMode = true
                     settings.builtInZoomControls = true
                     settings.displayZoomControls = false
-                    webViewClient = WebViewClient()
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    // Stay on the router: links to any other address aren't opened here.
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean =
+                            request.url.host != vm.api.host
+                    }
                     loadUrl("http://${vm.api.host}/")
                     web = this
                 }

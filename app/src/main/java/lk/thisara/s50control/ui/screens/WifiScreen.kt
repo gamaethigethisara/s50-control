@@ -44,8 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -119,7 +118,7 @@ fun WifiScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
 
 @Composable
 private fun WifiBandCard(vm: AppViewModel, band: Int, data: JSONObject, onSaved: () -> Unit) {
-    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
     val accent = if (band == 5) Sky else Teal
     val origSsid = remember(data) { RouterApi.tryB64Decode(data.optString("ssid")) }
     val origKey = data.optString("key")
@@ -163,7 +162,7 @@ private fun WifiBandCard(vm: AppViewModel, band: Int, data: JSONObject, onSaved:
             visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
                 Row {
-                    IconButton(onClick = { clipboard.setText(AnnotatedString(key)); vm.toast = "Password copied" }) {
+                    IconButton(onClick = { copySensitive(context, key); vm.toast = "Password copied" }) {
                         Icon(Icons.Outlined.ContentCopy, "Copy password")
                     }
                     IconButton(onClick = { showKey = !showKey }) {
@@ -245,4 +244,15 @@ private fun strength(p: String): String {
     if (p.any { it.isDigit() }) score++
     if (p.any { !it.isLetterOrDigit() }) score++
     return when (score) { 0, 1 -> "Weak"; 2 -> "Fair"; 3 -> "Good"; else -> "Strong" }
+}
+
+/** Copies a password and marks it sensitive, so Android doesn't show it in clipboard previews. */
+private fun copySensitive(context: android.content.Context, text: String) {
+    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    val clip = android.content.ClipData.newPlainText("Wi-Fi password", text)
+    clip.description.extras = android.os.PersistableBundle().apply {
+        putBoolean(if (android.os.Build.VERSION.SDK_INT >= 33) android.content.ClipDescription.EXTRA_IS_SENSITIVE
+            else "android.content.extra.IS_SENSITIVE", true)
+    }
+    cm.setPrimaryClip(clip)
 }

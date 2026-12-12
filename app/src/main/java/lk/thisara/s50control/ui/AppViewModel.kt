@@ -124,8 +124,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 lastUser = user.trim(); lastPass = pass
                 prefs.host = host.trim()
                 prefs.username = user.trim()
-                prefs.remember = remember
-                prefs.password = if (remember) pass else ""
+                prefs.remember = remember && prefs.canStorePassword
+                prefs.password = if (remember && prefs.canStorePassword) pass else ""
                 loggedIn = true
                 startPoller()
             } catch (e: Exception) {

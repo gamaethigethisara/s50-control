@@ -50,6 +50,7 @@ class Updater(private val context: Context) {
             }
         }
         if (url.isEmpty()) throw IOException("The latest release has no APK")
+        if (!isTrusted(url)) throw IOException("Update link isn't from GitHub")
         if (build <= currentBuild) null
         else Release(build, json.optString("name", "Build $build"), json.optString("body").trim(), url, size)
     }
@@ -64,6 +65,7 @@ class Updater(private val context: Context) {
         var redirects = 0
         while (conn.responseCode in 300..399 && redirects < 5) {
             val next = conn.getHeaderField("Location") ?: break
+            if (!isTrusted(next)) { conn.disconnect(); throw IOException("Update download was redirected to an untrusted address") }
             conn.disconnect(); conn = open(next); redirects++
         }
         if (conn.responseCode !in 200..299) throw IOException("Download failed (HTTP ${conn.responseCode})")
@@ -104,6 +106,14 @@ class Updater(private val context: Context) {
             .setDataAndType(uri, "application/vnd.android.package-archive")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
+    }
+
+    /** Only HTTPS links on GitHub's own hosts are followed for updates. */
+    private fun isTrusted(url: String): Boolean {
+        val u = runCatching { URL(url) }.getOrNull() ?: return false
+        val host = u.host.lowercase()
+        return u.protocol == "https" && (host == "github.com" || host == "api.github.com" ||
+            host.endsWith(".githubusercontent.com"))
     }
 
     private fun open(url: String): HttpURLConnection =

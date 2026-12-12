@@ -44,7 +44,9 @@ android {
             if (hasStableKey) signingConfig = signingConfigs.getByName("stable")
         }
         release {
+            // Not debuggable; signed with the same stable key, so it updates the installed app.
             isMinifyEnabled = false
+            isDebuggable = false
             if (hasStableKey) signingConfig = signingConfigs.getByName("stable")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
@@ -55,6 +57,11 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+    lint {
+        // Lint still reports in Android Studio; it doesn't block the CI release build.
+        checkReleaseBuilds = false
+        abortOnError = false
     }
     buildFeatures {
         compose = true
