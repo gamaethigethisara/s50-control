@@ -125,8 +125,8 @@ fun AppCard(
 fun StatTile(label: String, value: String, icon: ImageVector, color: Color, modifier: Modifier = Modifier) {
     Card(
         modifier,
-        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.13f)),
-        border = BorderStroke(1.dp, color.copy(alpha = 0.25f)),
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.10f)),
+        border = BorderStroke(1.dp, color.copy(alpha = 0.15f)),
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(Modifier.padding(14.dp)) {
@@ -143,8 +143,8 @@ fun StatTile(label: String, value: String, icon: ImageVector, color: Color, modi
 @Composable
 fun HeaderStat(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(MaterialTheme.shapes.medium).background(Color.White.copy(alpha = 0.18f))
-            .border(1.dp, Color.White.copy(alpha = 0.28f), MaterialTheme.shapes.medium).padding(12.dp),
+        modifier.clip(MaterialTheme.shapes.medium).background(Color.White.copy(alpha = 0.16f))
+            .border(1.dp, Color.White.copy(alpha = 0.20f), MaterialTheme.shapes.medium).padding(12.dp),
     ) {
         Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
