@@ -110,24 +110,34 @@ fun DataScreen(vm: AppViewModel) {
     val dlMb = net?.optString("flow_dl")?.toDoubleOrNull()
     val ulMb = net?.optString("flow_ul")?.toDoubleOrNull()
     val sessionMb = if (dlMb != null && ulMb != null) dlMb + ulMb else null
-    val monthMb = net?.optString("mon_total_flow")?.toDoubleOrNull()
+    // Monthly figures come only from the router's Traffic Management counter (cmd 355),
+    // which the router keeps updating even when this app is closed.
+    val st0 = stats
+    val trafficOn = st0?.optString("flow_statistics_switch") == "1"
+    val usedMb = st0?.let { withUnit(it.optString("sys_used_flow"), it.optString("usedFlowUnit")) }
+    val planMb = st0?.let { withUnit(it.optString("usr_total_flow"), it.optString("totalFlowUnit")) }?.takeIf { it > 0 }
+    val leftMb = if (usedMb != null && planMb != null) (planMb - usedMb).coerceAtLeast(0.0) else null
     val uptime = sys?.optString("uptime")?.substringAfter("up ")?.substringBefore(",")?.trim().orEmpty()
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         GradientHeader(
             title = "Data usage",
-            subtitle = "Recorded by the router",
+            subtitle = if (st0 == null) "Loading…" else if (trafficOn) "Counted by the router's Traffic Management"
+                else "Traffic Management is off on the router",
             colors = Gradients.Data,
             actions = { IconButton(onClick = { reload++ }) { Icon(Icons.Outlined.Refresh, "Refresh", tint = Color.White) } },
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HeaderStat("Since start", mbText(sessionMb), Modifier.weight(1f))
-                HeaderStat("This month", mbText(monthMb), Modifier.weight(1f))
-                HeaderStat("Running for", uptime.ifBlank { "—" }, Modifier.weight(1f))
+                HeaderStat("Used", if (trafficOn) mbText(usedMb) else "—", Modifier.weight(1f))
+                HeaderStat("Left", if (trafficOn) mbText(leftMb) else "—", Modifier.weight(1f))
+                HeaderStat("Plan", if (trafficOn) mbText(planMb) else "Off", Modifier.weight(1f))
             }
         }
         if (net == null && error == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
         error?.let { ErrorBanner(it) }
+
+        // ---- Router's Traffic Management (monthly counter, plan and limit) ----
+        stats?.let { st -> TrafficStatsCard(st, onEdit = { editTraffic = true }) }
 
         // ---- Since the router started (router's own counters) ----
         AppCard("Since the router started", Icons.Outlined.Router, Teal) {
@@ -153,7 +163,6 @@ fun DataScreen(vm: AppViewModel) {
         }
 
         // ---- Router's traffic statistics (monthly counter and limit) ----
-        stats?.let { st -> TrafficStatsCard(st, monthMb, onEdit = { editTraffic = true }) }
 
         Spacer(Modifier.height(16.dp))
     }
@@ -165,16 +174,16 @@ fun DataScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun TrafficStatsCard(st: JSONObject, monthMb: Double?, onEdit: () -> Unit) {
+private fun TrafficStatsCard(st: JSONObject, onEdit: () -> Unit) {
     val on = st.optString("flow_statistics_switch") == "1"
     val limitOn = st.optString("internet_limit_switch") == "1"
-    val usedMb = withUnit(st.optString("sys_used_flow"), st.optString("usedFlowUnit")) ?: monthMb
+    val usedMb = withUnit(st.optString("sys_used_flow"), st.optString("usedFlowUnit"))
     val totalMb = withUnit(st.optString("usr_total_flow"), st.optString("totalFlowUnit"))?.takeIf { it > 0 }
     val warnPct = st.optString("usr_flow_warning_percent").toIntOrNull()?.takeIf { it > 0 }
     val fraction = if (usedMb != null && totalMb != null) (usedMb / totalMb).toFloat() else null
     val color = when { fraction == null -> Emerald; fraction < 0.7f -> Good; fraction < 0.9f -> Fair; else -> Poor }
 
-    AppCard("Monthly traffic statistics", Icons.Outlined.CalendarMonth, Emerald,
+    AppCard("Traffic Management", Icons.Outlined.CalendarMonth, Emerald,
         trailing = { StatusPill(if (on) "On" else "Off", if (on) Good else Slate) }) {
         if (!on) {
             Row(
@@ -209,11 +218,28 @@ private fun TrafficStatsCard(st: JSONObject, monthMb: Double?, onEdit: () -> Uni
             } else {
                 InfoRow("Used this month", mbText(usedMb))
             }
+            val warnMb = if (warnPct != null && totalMb != null) totalMb * warnPct / 100 else null
+            if (warnMb != null && usedMb != null && usedMb >= warnMb) {
+                Row(
+                    Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                        .background(Poor.copy(alpha = 0.10f)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Info, null, tint = Poor)
+                    Spacer(Modifier.width(10.dp))
+                    Text("You've passed your $warnPct% reminder (${mbText(warnMb)}).", style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(6.dp))
-            InfoRow("Monthly limit", if (totalMb != null) mbText(totalMb) else "Not set")
-            InfoRow("Warn at", warnPct?.let { "$it%" } ?: "—")
-            InfoRow("Stop internet at limit", if (limitOn) "On" else "Off")
+            InfoRow("Flow plan", if (totalMb != null) mbText(totalMb) else "Not set")
+            InfoRow("Remind me at", if (warnPct != null) "$warnPct%" + (warnMb?.let { " (${mbText(it)})" } ?: "") else "—")
+            InfoRow("Limit internet access", if (limitOn) "On: internet stops at the reminder level" else "Off")
+            InfoRow("Flow alert SMS", if (st.optString("sysSmsSwitch") == "1") "On" else "Off")
+            Text("The router keeps counting even when this app is closed. Figures refresh every 10 seconds.",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(10.dp))
             OutlinedButton(onClick = onEdit, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                 Icon(Icons.Outlined.Edit, null); Spacer(Modifier.width(8.dp)); Text("Edit traffic settings")
