@@ -1,0 +1,292 @@
+package lk.thisara.s50control.data
+
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * ZLT S50 web API client.
+ *
+ * Router eke okkoma web UI calls yanne ekama endpoint ekakata:
+ *   POST http://<host>/cgi-bin/http.cgi   body = JSON { cmd, method: "GET"|"POST", sessionId, ... }
+ *
+ * Login flow (router eke login.js eken):
+ *   1. {cmd:232, method:"GET", sessionId:""}            -> { token }
+ *   2. {cmd:100, method:"POST", username, passwd: sha256(token + password)} -> { sessionId }
+ */
+class RouterApi(var host: String = "192.168.8.1") {
+
+    var sessionId: String = ""
+        private set
+
+    class AuthException : IOException("Session expired. Please log in again.")
+    class ApiException(msg: String) : IOException(msg)
+
+    private val cgiUrl get() = "http://$host/cgi-bin/http.cgi"
+
+    // ---------- Low level ----------
+
+    suspend fun call(cmd: Int, method: String = "GET", extra: Map<String, Any?> = emptyMap(),
+                     timeoutMs: Int = 10_000): JSONObject = withContext(Dispatchers.IO) {
+        val body = JSONObject().apply {
+            put("cmd", cmd)
+            put("method", method)
+            put("sessionId", sessionId)
+            put("language", "EN")
+            extra.forEach { (k, v) -> put(k, v ?: JSONObject.NULL) }
+        }
+        val text = post(cgiUrl, body.toString(), timeoutMs)
+        val json = try { JSONObject(text.trim()) } catch (e: Exception) {
+            throw ApiException("Unexpected response from router")
+        }
+        if (json.optString("message") == "NO_AUTH") throw AuthException()
+        json
+    }
+
+    private fun post(url: String, body: String, timeoutMs: Int): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        }
+        try {
+            conn.outputStream.use { it.write(body.toByteArray()) }
+            val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+            return stream?.bufferedReader()?.use { it.readText() } ?: ""
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    // ---------- Auth ----------
+
+    suspend fun login(username: String, password: String) {
+        sessionId = ""
+        val tokenResp = call(Cmd.GET_NEXT_LOGIN_TIME, "GET", mapOf("sessionId" to ""))
+        val token = tokenResp.optString("token")
+        val resp = call(Cmd.LOGIN, "POST", mapOf(
+            "username" to username,
+            "passwd" to sha256(token + password),
+            "isAutoUpgrade" to "0",
+            "subcmd" to 0,
+        ))
+        if (resp.optString("login_fail") == "fail" || resp.optString("login_fail2") == "fail") {
+            val left = resp.optString("login_times")
+            val wait = resp.optString("login_time")
+            throw ApiException(
+                if (resp.optString("login_fail2") == "fail" || left == "3")
+                    "Too many attempts. Try again in ${wait}s."
+                else "Wrong username or password. Attempts left: $left"
+            )
+        }
+        val sid = resp.optString("sessionId")
+        if (!resp.optBoolean("success", false) || sid.isBlank()) throw ApiException("Login failed")
+        sessionId = sid
+    }
+
+    suspend fun logout() {
+        runCatching { call(Cmd.LOGOUT, "POST") }
+        sessionId = ""
+    }
+
+    // ---------- Read ----------
+
+    suspend fun signal(): JSONObject = call(Cmd.SYS_INFO_NETWORK)
+    suspend fun sysInfo(): JSONObject = call(Cmd.SYS_INFO)
+    suspend fun deviceInfo(): JSONObject = call(Cmd.DEVICE_INFO)
+    suspend fun globalStatus(): JSONObject = call(Cmd.GETGLOBESTATUS)
+    suspend fun wifi24(): JSONObject = call(Cmd.WIRELESS_CONFIG)
+    suspend fun wifi5(): JSONObject = call(Cmd.WIRELESS5G_CONFIG)
+    suspend fun networkMode(): JSONObject = call(Cmd.NETWORKSET_MODE)
+    suspend fun upnp(): JSONObject = call(Cmd.FW_UPNP_STATUS)
+
+    suspend fun clients(): List<Client> {
+        val arr = call(Cmd.DHCPCLIENT_INFO).optJSONArray("dhcp_list_info") ?: JSONArray()
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Client(
+                name = o.optString("hostname").takeUnless { it.isBlank() || it == "*" } ?: "Unknown device",
+                ip = o.optString("ip"),
+                mac = o.optString("mac"),
+                iface = o.optString("interface"),
+            )
+        }
+    }
+
+    // ---------- Write ----------
+
+    /** band = 24 or 5. Router eka Wi-Fi restart karana nisa connect wela thiyena devices disconnect wenawa. */
+    suspend fun saveWifi(band: Int, ssid: String, key: String, enabled: Boolean, broadcast: Boolean,
+                         authType: String, cipher: String): JSONObject {
+        val cmd = if (band == 5) Cmd.WIRELESS5G_CONFIG else Cmd.WIRELESS_CONFIG
+        return call(cmd, "POST", mapOf(
+            "subcmd" to 0,
+            "wifiOpen" to if (enabled) "1" else "0",
+            "broadcast" to if (broadcast) "1" else "0",
+            "ssid" to b64(ssid),
+            "key" to key,
+            "cipherSuite" to cipher,
+            "authenticationType" to authType,
+        ), timeoutMs = 20_000)
+    }
+
+    suspend fun setNetworkMode(mode: String): JSONObject =
+        call(Cmd.NETWORKSET_MODE, "POST", mapOf("networkMode" to mode, "mode5g" to "0"))
+
+    suspend fun setUpnp(on: Boolean): JSONObject =
+        call(Cmd.FW_UPNP_STATUS, "POST", mapOf("upnpSwitch" to if (on) "1" else "0"))
+
+    suspend fun reboot() {
+        runCatching { call(Cmd.SYS_REBOOT, "POST", mapOf("rebootType" to 1), timeoutMs = 5_000) }
+    }
+
+    // ---------- SMS ----------
+
+    suspend fun smsList(page: Int = 1): List<Sms> {
+        val resp = call(Cmd.SMS_INFO, "GET", mapOf("page_num" to page, "subcmd" to 0))
+        // Response eke SMS list eka thiyena field eka firmware anuwa wenas wenna puluwan,
+        // ehema nisa paluwena JSONArray eka hoyagannawa.
+        val arr = findFirstArray(resp) ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val rawContent = o.firstString("content", "sms_content", "text", "message")
+            Sms(
+                index = o.firstString("index", "id"),
+                phone = o.firstString("phone", "phoneNo", "number", "sender", "address"),
+                content = tryB64Decode(rawContent),
+                date = o.firstString("date", "time", "receive_time", "datetime"),
+                unread = o.firstString("read", "status", "isRead").let { it == "0" || it.equals("unread", true) },
+            )
+        }
+    }
+
+    suspend fun smsMarkRead(index: String) = call(Cmd.SMS_INFO, "POST", mapOf("index" to index))
+    suspend fun smsDelete(index: String) = call(Cmd.SMS_DELETE, "POST", mapOf("index" to index, "subcmd" to 0))
+    suspend fun smsSend(phone: String, text: String) =
+        call(Cmd.SMS_SEND, "POST", mapOf("phoneNo" to phone, "content" to b64(text)), timeoutMs = 30_000)
+
+    // ---------- USSD ----------
+
+    /** USSD code ekak yawala router eken reply eka ena kan (max ~20s) balan inna. */
+    suspend fun ussd(code: String): String {
+        val r = call(Cmd.USSD_SEND, "POST", mapOf("subcmd" to "0", "ussd_code" to code), timeoutMs = 15_000)
+        if (r.optString("message") != "0" && !r.optBoolean("success", false)) {
+            throw ApiException("USSD send failed")
+        }
+        for (attempt in 1..10) {
+            kotlinx.coroutines.delay(2_000)
+            val res = call(Cmd.USSD_SEND, "GET")
+            when (res.optString("message")) {
+                "506" -> throw ApiException("USSD error from network")
+                "507" -> continue
+            }
+            var text = res.firstString("ussd_str", "content", "ussd_content", "result", "reply", "data")
+            if (text.isBlank()) {
+                // Field name eka danne naha nam, meta fields hara anith text field eka gannawa.
+                val skip = setOf("success", "cmd", "message", "need_reply", "sessionId")
+                text = res.keys().asSequence().filter { it !in skip }
+                    .map { res.optString(it) }.firstOrNull { it.length > 3 } ?: ""
+            }
+            if (text.isNotBlank()) return tryB64Decode(text)
+        }
+        throw ApiException("No USSD reply (timeout)")
+    }
+
+    // ---------- helpers ----------
+
+    companion object {
+        fun sha256(s: String): String =
+            MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+
+        fun b64(s: String): String = Base64.encodeToString(s.toByteArray(), Base64.NO_WRAP)
+
+        fun b64Decode(s: String): String = String(Base64.decode(s, Base64.DEFAULT))
+
+        /** Base64 nam decode karanawa, nathnam text eka ehemama denawa. */
+        fun tryB64Decode(s: String): String {
+            if (s.isBlank() || !Regex("^[A-Za-z0-9+/=\\s]+$").matches(s) || s.length % 4 != 0) return s
+            return runCatching {
+                val d = b64Decode(s)
+                if (d.any { it.isISOControl() && it != '\n' && it != '\r' && it != '\t' }) s else d
+            }.getOrDefault(s)
+        }
+
+        fun findFirstArray(o: JSONObject): JSONArray? {
+            val it = o.keys()
+            while (it.hasNext()) {
+                val v = o.opt(it.next())
+                if (v is JSONArray) return v
+            }
+            return null
+        }
+    }
+}
+
+fun JSONObject.firstString(vararg keys: String): String {
+    for (k in keys) {
+        val v = optString(k, "")
+        if (v.isNotBlank() && v != "null") return v
+    }
+    return ""
+}
+
+data class Client(val name: String, val ip: String, val mac: String, val iface: String)
+
+data class Sms(val index: String, val phone: String, val content: String, val date: String, val unread: Boolean)
+
+/** Router eke main.js eke RequestCmd numbers. */
+object Cmd {
+    const val SYS_INFO = 0
+    const val WIRELESS_CONFIG = 2
+    const val NETWORK_CONFIG = 3
+    const val SYS_REBOOT = 6
+    const val SMS_INFO = 12
+    const val SMS_SEND = 13
+    const val SMS_DELETE = 14
+    const val SYS_LOG = 17
+    const val LOGIN = 100
+    const val LOGOUT = 101
+    const val WPS_CONFIG = 132
+    const val ROUTER_TABLE = 164
+    const val NETWORK_TOOLS = 168
+    const val SYS_INFO_NETWORK = 205
+    const val DEVICE_INFO = 207
+    const val LAN_INFO = 208
+    const val WIRELESS5G_CONFIG = 211
+    const val TR069_CONFIG = 212
+    const val APN_CONFIG = 213
+    const val GET_DMZ = 214
+    const val FW_UPNP = 215
+    const val STATIC_ARP_BINDING = 216
+    const val NETWORKSET_MODE = 218
+    const val DATA_ROAMING = 220
+    const val DHCPCLIENT_INFO = 223
+    const val WIRELESS_ADVANCE = 230
+    const val WIRELESS5G_ADVANCE = 231
+    const val GET_NEXT_LOGIN_TIME = 232
+    const val IP_PASSTHROUGH = 251
+    const val TIME_TO_RESTART = 263
+    const val VPN_CONFIG = 272
+    const val DDOS_PROTECTION = 275
+    const val WIRELESS_MACFILTER = 278
+    const val GET_NEIGHBOR_INFO = 282
+    const val FW_UPNP_STATUS = 333
+    const val REMOTE_WEBPORT_SETTING = 334
+    const val ANTENNA_MODE_SELECT = 343
+    const val SNMP_SETTING = 344
+    const val FW_ACCESS_CONTROL_SIMPLE = 345
+    const val USSD_SEND = 350
+    const val FLOW_STATISTICS = 355
+    const val GET_PHONE_BOOK = 361
+    const val PARENT_CONTROL = 397
+    const val SIP_ALG_CONFIG = 399
+    const val GETGLOBESTATUS = 1003
+}
