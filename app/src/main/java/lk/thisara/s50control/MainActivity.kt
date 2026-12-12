@@ -43,6 +43,7 @@ import androidx.navigation.compose.rememberNavController
 import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.UpdateDialog
 import lk.thisara.s50control.ui.screens.AdvancedViewerScreen
+import lk.thisara.s50control.ui.screens.BandLockScreen
 import lk.thisara.s50control.ui.screens.HomeScreen
 import lk.thisara.s50control.ui.screens.LoginScreen
 import lk.thisara.s50control.ui.screens.MessagesScreen
@@ -136,6 +137,7 @@ private fun MainShell(vm: AppViewModel) {
             composable("more") { MoreScreen(vm, nav) }
             composable("advanced") { AdvancedViewerScreen(vm, onBack = { nav.popBackStack() }) }
             composable("web") { WebPanelScreen(vm, onBack = { nav.popBackStack() }) }
+            composable("bandlock") { BandLockScreen(vm, onBack = { nav.popBackStack() }) }
         }
     }
 }

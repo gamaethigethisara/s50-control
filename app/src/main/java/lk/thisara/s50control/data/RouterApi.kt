@@ -200,6 +200,27 @@ class RouterApi(var host: String = "192.168.8.1") {
         throw ApiException("No USSD reply (timeout)")
     }
 
+    // ---------- Modem AT commands ----------
+
+    /**
+     * Sends one AT command to the modem through the router (same call as the router's AT page):
+     * {cmd:270, method:"POST", atInfo: base64(command)} -> { flag: <modem reply> }.
+     */
+    suspend fun sendAt(command: String): String {
+        val r = call(Cmd.SEND_AT, "POST", mapOf("atInfo" to b64(command)), timeoutMs = 20_000)
+        val reply = r.firstString("flag", "result", "atResult", "data")
+        return tryB64Decode(reply).trim().ifBlank { r.toString() }
+    }
+
+    /** Raw router responses for its band commands; used only to learn what this firmware supports. */
+    suspend fun bandInfoRaw(): String {
+        val parts = mutableListOf<String>()
+        for ((name, cmd) in listOf("GET_SUPPORT_BANDS (157)" to Cmd.GET_SUPPORT_BANDS, "LOCK_BAND (161)" to Cmd.LOCK_BAND)) {
+            parts += "$name: " + runCatching { call(cmd).toString() }.getOrElse { "error: ${it.message}" }
+        }
+        return parts.joinToString("\n")
+    }
+
     // ---------- helpers ----------
 
     companion object {
@@ -255,6 +276,8 @@ object Cmd {
     const val LOGIN = 100
     const val LOGOUT = 101
     const val WPS_CONFIG = 132
+    const val GET_SUPPORT_BANDS = 157
+    const val LOCK_BAND = 161
     const val ROUTER_TABLE = 164
     const val NETWORK_TOOLS = 168
     const val SYS_INFO_NETWORK = 205
@@ -274,6 +297,7 @@ object Cmd {
     const val GET_NEXT_LOGIN_TIME = 232
     const val IP_PASSTHROUGH = 251
     const val TIME_TO_RESTART = 263
+    const val SEND_AT = 270
     const val VPN_CONFIG = 272
     const val DDOS_PROTECTION = 275
     const val WIRELESS_MACFILTER = 278

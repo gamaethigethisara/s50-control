@@ -118,6 +118,10 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         }
 
         AppCard("Advanced", Icons.Outlined.Tune, Sky) {
+            SettingRow(Icons.Outlined.CellTower, Indigo, "Band lock (beta)",
+                "Detect the modem's band commands and use the AT terminal",
+                onClick = { nav.navigate("bandlock") },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
             SettingRow(Icons.Outlined.Settings, Sky, "All router settings",
                 "View APN, firewall, DHCP, VPN, logs and more",
                 onClick = { nav.navigate("advanced") },
