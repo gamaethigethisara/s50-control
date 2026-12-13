@@ -40,6 +40,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import lk.thisara.s50control.ads.Ads
 import lk.thisara.s50control.ui.AppViewModel
 import lk.thisara.s50control.ui.rememberAppVisible
 import lk.thisara.s50control.ui.GlassBackground
@@ -66,11 +67,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Light status-bar icons, since every screen starts with a coloured header.
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT))
+        // Play build: asks for ad consent where required, then starts AdMob. GitHub build: does nothing.
+        Ads.init(this)
         setContent {
             val vm: AppViewModel = viewModel()
             S50Theme(vm.themeMode) {
                 if (!vm.loggedIn) LoginScreen(vm) else MainShell(vm)
-                UpdateDialog(vm)
+                if (BuildConfig.SELF_UPDATE) UpdateDialog(vm)
             }
         }
     }
@@ -81,7 +84,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab("home", "Home", Icons.Outlined.Dashboard, Indigo),
     Tab("bandlock", "Bands", Icons.Outlined.CellTower, Teal),
-    Tab("xray", "VPN", Icons.Outlined.Shield, Violet),
+    Tab("xray", "Xray", Icons.Outlined.Shield, Violet),
     Tab("data", "Data", Icons.Outlined.DataUsage, Emerald),
     Tab("more", "Settings", Icons.Outlined.Settings, Slate),
 )

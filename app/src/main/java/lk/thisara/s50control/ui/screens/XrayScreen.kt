@@ -118,8 +118,8 @@ fun XrayScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         GradientHeader(
-            title = "VPN (Xray)",
-            subtitle = if (s == null) "Checking status…" else if (connected) "Traffic is routed through your server" else "VPN tunnel is not running",
+            title = "Xray (router plugin)",
+            subtitle = if (s == null) "Checking status…" else if (connected) "The router sends traffic through your server" else "The router's Xray tunnel is off",
             colors = Gradients.Xray,
         ) {
             StatusPill(if (connected) "Connected" else if (s == null) "Checking…" else "Disconnected",
@@ -137,13 +137,13 @@ fun XrayScreen(vm: AppViewModel) {
         AppCard("Controls", Icons.Outlined.Bolt, Violet) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionButton("Start", Icons.Outlined.PlayArrow, Emerald,
-                    onClick = { run("VPN started") { vm.xray.start() } },
+                    onClick = { run("Xray started") { vm.xray.start() } },
                     enabled = !busy && !connected, modifier = Modifier.weight(1f))
                 ActionButton("Stop", Icons.Outlined.Stop, Rose,
-                    onClick = { run("VPN stopped") { vm.xray.stop() } },
+                    onClick = { run("Xray stopped") { vm.xray.stop() } },
                     enabled = !busy && s?.xray == "running", modifier = Modifier.weight(1f))
                 ActionButton("Restart", Icons.Outlined.RestartAlt, Violet,
-                    onClick = { run("VPN restarted") { vm.xray.restart() } },
+                    onClick = { run("Xray restarted") { vm.xray.restart() } },
                     enabled = !busy, modifier = Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))

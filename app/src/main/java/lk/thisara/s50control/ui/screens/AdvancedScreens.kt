@@ -1,5 +1,6 @@
 package lk.thisara.s50control.ui.screens
 
+import lk.thisara.s50control.ui.EmptyState
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -224,6 +225,20 @@ private fun prettyKey(k: String) = k.replace('_', ' ')
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun WebPanelScreen(vm: AppViewModel, onBack: () -> Unit) {
+    if (vm.demoMode) {
+        Column(Modifier.fillMaxSize()) {
+            GradientHeader(
+                title = "Web admin",
+                subtitle = "Demo mode",
+                colors = Gradients.More,
+                navigation = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = Color.White) }
+                },
+            )
+            EmptyState(Icons.Outlined.Public, "The router's own web page opens here when you sign in to a real router.")
+        }
+        return
+    }
     var web by remember { mutableStateOf<WebView?>(null) }
     BackHandler { if (web?.canGoBack() == true) web?.goBack() else onBack() }
     Column(Modifier.fillMaxSize()) {

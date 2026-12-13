@@ -1,5 +1,9 @@
 package lk.thisara.s50control.ui.screens
 
+import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.ui.platform.LocalUriHandler
+import lk.thisara.s50control.BuildConfig
+import lk.thisara.s50control.ads.AdPrivacyRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -88,6 +92,7 @@ private val networkModes = listOf(
 
 @Composable
 fun MoreScreen(vm: AppViewModel, nav: NavController) {
+    val uriHandler = LocalUriHandler.current
     var mode by remember { mutableStateOf<String?>(null) }
     var pendingMode by remember { mutableStateOf<String?>(null) }
     var upnp by remember { mutableStateOf<Boolean?>(null) }
@@ -234,7 +239,7 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
             ThemePicker(vm.themeMode) { vm.updateThemeMode(it) }
         }
 
-        UpdateCard(vm)
+        if (BuildConfig.SELF_UPDATE) UpdateCard(vm)
 
         AppCard("Device", Icons.Outlined.RestartAlt, Rose) {
             SettingRow(Icons.Outlined.Schedule, Indigo, "Scheduled restart",
@@ -252,16 +257,30 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
                 "Internet and Wi-Fi will be down for 1–2 minutes",
                 onClick = { confirmReboot = true },
                 trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
-            SettingRow(Icons.AutoMirrored.Outlined.Logout, Rose, "Sign out",
-                "Forget the saved password on this phone",
-                onClick = { confirmLogout = true })
+            if (vm.demoMode) {
+                SettingRow(Icons.AutoMirrored.Outlined.Logout, Rose, "Exit demo",
+                    "Go back to the sign-in screen",
+                    onClick = { vm.logout() })
+            } else {
+                SettingRow(Icons.AutoMirrored.Outlined.Logout, Rose, "Sign out",
+                    "Forget the saved password on this phone",
+                    onClick = { confirmLogout = true })
+            }
         }
 
         AppCard("About", Icons.Outlined.Info, Indigo) {
             InfoRow("App", "S50 Control")
             InfoRow("Version", vm.updater.currentVersion)
             InfoRow("Developer", "Thisara Sandeepa")
-            InfoRow("Router", "ZLT S50 4G")
+            InfoRow("Works with", "ZLT S50 4G router")
+            SettingRow(Icons.Outlined.Policy, Indigo, "Privacy policy", "What the app does with your data",
+                onClick = { runCatching { uriHandler.openUri(BuildConfig.PRIVACY_URL) } },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
+            AdPrivacyRow()
+            Spacer(Modifier.height(8.dp))
+            Text("S50 Control is an independent app. It is not made by, endorsed by or affiliated with ZLT, " +
+                "Tozed or any mobile operator. Product names belong to their owners.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Column(Modifier.fillMaxWidth().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

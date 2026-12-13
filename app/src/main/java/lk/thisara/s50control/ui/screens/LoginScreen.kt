@@ -1,5 +1,8 @@
 package lk.thisara.s50control.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -145,6 +148,18 @@ fun LoginScreen(vm: AppViewModel) {
                         else Text("Sign in", fontWeight = FontWeight.SemiBold)
                     }
                 }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            OutlinedButton(
+                onClick = { vm.startDemo() },
+                enabled = !vm.loggingIn,
+                shape = MaterialTheme.shapes.medium,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            ) {
+                Text("Try the demo (no router needed)", fontWeight = FontWeight.SemiBold)
             }
 
             Spacer(Modifier.height(20.dp))

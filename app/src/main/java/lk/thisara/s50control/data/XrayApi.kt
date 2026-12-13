@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 /**
@@ -13,6 +14,9 @@ import java.net.URLEncoder
  * The panel sends "token=s50" with every write action.
  */
 class XrayApi(var host: String = "192.168.8.1", var port: Int = 90) {
+
+    /** Demo mode: answered by [DemoRouter], nothing goes to the network. */
+    @Volatile var demo = false
 
     private val base get() = "http://$host:$port/cgi-bin/control"
     private val token = "s50"
@@ -86,6 +90,13 @@ class XrayApi(var host: String = "192.168.8.1", var port: Int = 90) {
     private suspend fun get(url: String) = request(url, "GET", null)
 
     private suspend fun request(url: String, method: String, body: String?): String = withContext(Dispatchers.IO) {
+        if (demo) {
+            val query = url.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate {
+                val kv = it.split('=', limit = 2)
+                kv[0] to URLDecoder.decode(kv.getOrElse(1) { "" }, "UTF-8")
+            }
+            return@withContext DemoRouter.xray(query["action"].orEmpty(), query)
+        }
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 8_000

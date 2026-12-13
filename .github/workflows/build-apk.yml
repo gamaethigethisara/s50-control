@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK and Play bundle
 
 on:
   push:
@@ -34,14 +34,21 @@ jobs:
             echo "S50_KEYSTORE_FILE=$RUNNER_TEMP/s50-signing.jks" >> "$GITHUB_ENV"
           fi
 
-      - name: Build release APK
+      - name: Build GitHub APK and Google Play bundle
         env:
           S50_KEYSTORE_PASSWORD: ${{ secrets.S50_KEYSTORE_PASSWORD }}
+          # Set these as repository variables once the AdMob app exists; until then the Play build shows no ads.
+          ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID }}
+          ADMOB_BANNER_ID: ${{ vars.ADMOB_BANNER_ID }}
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease -PbuildNumber=${{ github.run_number }} --stacktrace 2>&1 | tee build.log
-          cp app/build/outputs/apk/release/app-release.apk S50Control.apk
+          ./gradlew assembleGithubRelease bundlePlayRelease \
+            -PbuildNumber=${{ github.run_number }} \
+            -PadmobAppId="$ADMOB_APP_ID" -PadmobBannerId="$ADMOB_BANNER_ID" \
+            --stacktrace 2>&1 | tee build.log
+          cp app/build/outputs/apk/github/release/app-github-release.apk S50Control.apk
+          cp app/build/outputs/bundle/playRelease/app-play-release.aab S50Control-play.aab
 
       - name: Save build log on failure
         if: failure()
@@ -62,8 +69,10 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: S50Control-apk
-          path: S50Control.apk
+          name: S50Control-builds
+          path: |
+            S50Control.apk
+            S50Control-play.aab
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
@@ -74,5 +83,8 @@ jobs:
             ${{ github.event.head_commit.message }}
 
             Install: download S50Control.apk on your phone and open it, or use Settings → App updates inside the app.
-          files: S50Control.apk
+            S50Control-play.aab is the Google Play build (upload it in Play Console; it can't be installed directly).
+          files: |
+            S50Control.apk
+            S50Control-play.aab
           make_latest: true

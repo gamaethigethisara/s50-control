@@ -1,5 +1,6 @@
 package lk.thisara.s50control.ui.screens
 
+import lk.thisara.s50control.ads.AdBanner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -151,6 +152,7 @@ fun HomeScreen(vm: AppViewModel) {
 
         s?.let { item { SignalCard(it) } }
         sys?.let { item { InternetCard(it, s) } }
+        item { AdBanner(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
         dev?.let { item { HealthCard(Health.from(it)) } }
         item { DevicesCard(clients) }
         item { Spacer(Modifier.height(16.dp)) }

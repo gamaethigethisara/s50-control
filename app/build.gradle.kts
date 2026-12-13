@@ -8,17 +8,42 @@ plugins {
 // and the in-app updater can tell which build is newer.
 val buildNumber = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
 
+// AdMob IDs for the Play build come from the ADMOB_APP_ID / ADMOB_BANNER_ID repository variables.
+// Until they are set, the Play build carries Google's sample app ID and shows no ads at all.
+fun prop(name: String) = (project.findProperty(name) as String?)?.trim().orEmpty()
+val admobAppId = prop("admobAppId").ifBlank { "ca-app-pub-3940256099942544~3347511713" }
+val admobBannerId = prop("admobBannerId")
+
 android {
     namespace = "lk.thisara.s50control"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "lk.thisara.s50control"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = buildNumber
         versionName = "1.2.$buildNumber"
         buildConfigField("String", "UPDATE_REPO", "\"gamaethigethisara/s50-control\"")
+        buildConfigField("String", "PRIVACY_URL", "\"https://gamaethigethisara.github.io/s50-control/privacy-policy.html\"")
+    }
+
+    // Two versions of the same app:
+    //  github - installed from GitHub releases; updates itself from there.
+    //  play   - for Google Play: no self-updater (Play updates it), AdMob banners.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"\"")
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
+            manifestPlaceholders["admobAppId"] = admobAppId
+        }
     }
 
     // One fixed key for every build: Android only installs an update when it is signed
@@ -42,6 +67,8 @@ android {
         debug {
             // Without the secret (for example a local build) the normal debug key is used.
             if (hasStableKey) signingConfig = signingConfigs.getByName("stable")
+            // Debug builds always show Google's test banner, never real ads.
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
         }
         release {
             // Not debuggable; signed with the same stable key, so it updates the installed app.
@@ -89,4 +116,8 @@ dependencies {
     // from the first launch even though the app isn't installed from Play.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Ads and the consent form, in the Play build only.
+    "playImplementation"("com.google.android.gms:play-services-ads:24.4.0")
+    "playImplementation"("com.google.android.ump:user-messaging-platform:3.2.0")
 }

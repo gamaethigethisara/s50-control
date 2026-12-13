@@ -25,6 +25,9 @@ class RouterApi(var host: String = "192.168.8.1") {
     var sessionId: String = ""
         private set
 
+    /** Demo mode: every call is answered by [DemoRouter] and nothing goes to the network. */
+    @Volatile var demo = false
+
     class AuthException : IOException("Session expired. Please log in again.")
     class ApiException(msg: String) : IOException(msg)
 
@@ -34,6 +37,7 @@ class RouterApi(var host: String = "192.168.8.1") {
 
     suspend fun call(cmd: Int, method: String = "GET", extra: Map<String, Any?> = emptyMap(),
                      timeoutMs: Int = 10_000): JSONObject = withContext(Dispatchers.IO) {
+        if (demo) return@withContext DemoRouter.respond(cmd, method, extra)
         val body = JSONObject().apply {
             put("cmd", cmd)
             put("method", method)

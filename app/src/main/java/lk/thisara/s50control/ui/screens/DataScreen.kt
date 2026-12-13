@@ -1,5 +1,6 @@
 package lk.thisara.s50control.ui.screens
 
+import lk.thisara.s50control.ads.AdBanner
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -157,6 +158,7 @@ fun DataScreen(vm: AppViewModel) {
 
         // ---- Router's traffic statistics (monthly counter and limit) ----
 
+        AdBanner(Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         Spacer(Modifier.height(16.dp))
     }
 

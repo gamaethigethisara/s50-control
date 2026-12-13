@@ -13,6 +13,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import lk.thisara.s50control.BuildConfig
 import lk.thisara.s50control.data.BandLocker
 import lk.thisara.s50control.data.Prefs
 import lk.thisara.s50control.data.RouterApi
@@ -39,6 +40,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var updatePromptDismissed by mutableStateOf(false)
 
     var loggedIn by mutableStateOf(false)
+        private set
+    /** True while the app shows sample data instead of a real router. */
+    var demoMode by mutableStateOf(false)
         private set
     var loggingIn by mutableStateOf(false)
         private set
@@ -118,7 +122,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var lastPass = ""
 
     init {
-        checkForUpdates(manual = false)
+        // Only the GitHub build updates itself; the Play build is updated by Google Play.
+        if (BuildConfig.SELF_UPDATE) checkForUpdates(manual = false)
         if (prefs.remember && prefs.password.isNotEmpty()) {
             login(prefs.host, prefs.username, prefs.password, true)
         }
@@ -147,7 +152,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Opens the app with sample data, for trying it without a router. Nothing is saved or sent. */
+    fun startDemo() {
+        api.demo = true
+        xray.demo = true
+        demoMode = true
+        loginError = null
+        loggedIn = true
+        toast = "Demo mode: sample data, no router needed"
+        startPoller()
+    }
+
     fun logout() {
+        if (demoMode) {
+            poller?.cancel(); poller = null
+            api.demo = false
+            xray.demo = false
+            demoMode = false
+            speedDown = null; speedUp = null; sys = null
+            loggedIn = false
+            return
+        }
         viewModelScope.launch {
             poller?.cancel()
             api.logout()
@@ -189,7 +214,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkForUpdates(manual: Boolean) {
-        if (checkingUpdate) return
+        if (!BuildConfig.SELF_UPDATE || checkingUpdate) return
         checkingUpdate = true
         viewModelScope.launch {
             try {
