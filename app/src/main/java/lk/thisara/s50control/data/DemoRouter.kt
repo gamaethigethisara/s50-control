@@ -51,6 +51,8 @@ object DemoRouter {
     /** Demo firewall MAC filter (cmd 23) and its default policy (cmd 30). */
     private var fwRules = JSONArray()
     private var speedRules = JSONArray()
+    private var parentalSpeed = JSONArray()
+    private var parentalOn = "0"
     private val fwDefaults = JSONArray(listOf(
         JSONObject().put("enableRule", true).put("acceptAll", "true").put("ippro", "IPV4"),
         JSONObject().put("enableRule", true).put("acceptAll", "true").put("ippro", "IPV6"),
@@ -121,6 +123,12 @@ object DemoRouter {
                 (extra["datas"] as? JSONArray)?.let { speedRules = JSONArray(it.toString()) }
                 ok()
             } else obj("datas" to speedRules, "success" to true)
+            Cmd.PARENT_MODEL -> if (post) { parentalOn = extra["enable"]?.toString() ?: parentalOn; ok() }
+                else obj("enable" to parentalOn, "success" to true)
+            Cmd.PARENTAL_CONTROL_SPEED -> if (post) {
+                (extra["datas"] as? JSONArray)?.let { parentalSpeed = JSONArray(it.toString()) }
+                ok()
+            } else obj("datas" to parentalSpeed, "success" to true)
             Cmd.MAC_DEFAULT_FILTER -> obj("datas" to fwDefaults, "success" to true)
             Cmd.APPLY_FILTER -> ok()
             Cmd.WIRELESS_MACFILTER -> {

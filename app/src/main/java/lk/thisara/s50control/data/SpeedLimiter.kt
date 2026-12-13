@@ -14,6 +14,12 @@ import org.json.JSONObject
  * sees the device on a new IP, moves the rule to that IP. If the old IP now belongs to a different
  * device while the limited one is away, the rule is switched off so it can't slow the wrong device.
  * The MAC lives on the router, so nothing is stored in the app.
+ *
+ * The same limit is also written to the parental-control speed limit (cmd 382, js/parent/parentSpeed.js,
+ * same shape without a remark, 1–10000 kB/s), because firmwares differ in which of the two lists
+ * they actually enforce. Only entries for IPs this app manages are touched there. Parental-control
+ * limits only work while parental control is switched on (cmd 391 `enable`), so the app switches
+ * it on when it adds a limit; with no URL or time rules that changes nothing else.
  */
 class SpeedLimiter(private val api: RouterApi) {
 
@@ -50,14 +56,44 @@ class SpeedLimiter(private val api: RouterApi) {
             rule.opt("enableRule")?.toString() != "false")
     }
 
-    private suspend fun save(list: List<JSONObject>) {
+    private fun copy(list: List<JSONObject>) = list.map { JSONObject(it.toString()) }
+
+    private suspend fun save(list: List<JSONObject>, before: List<JSONObject>) {
         val reply = api.call(Cmd.SPEED_LIMIT, "POST", mapOf("success" to true, "datas" to JSONArray(list)), timeoutMs = 20_000)
         checkAllowed(reply)
         if (!reply.optBoolean("success", false) && reply.optString("message") != "0") {
             throw RouterApi.ApiException("The router rejected the speed limit")
         }
+        runCatching { mirrorToParental(list, before) }
         val applied = api.call(Cmd.APPLY_FILTER, "POST", timeoutMs = 20_000)
         checkAllowed(applied)
+    }
+
+    /** Keeps the parental-control speed list in step with the limits this app manages. */
+    private suspend fun mirrorToParental(list: List<JSONObject>, before: List<JSONObject>) {
+        val managedIps = (before + list).filter { macOf(it) != null }.map { it.optString("ip") }.toSet()
+        val wanted = list.filter { macOf(it) != null && it.opt("enableRule")?.toString() != "false" }
+        val j = api.call(Cmd.PARENTAL_CONTROL_SPEED, "GET", mapOf("getfun" to true))
+        checkAllowed(j)
+        val arr = j.optJSONArray("datas") ?: JSONArray()
+        val others = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .filterNot { it.optString("ip") in managedIps }
+        val merged = others + wanted.map {
+            JSONObject()
+                .put("enableRule", true)
+                .put("ip", it.optString("ip"))
+                .put("maxSpeed", ((it.optString("maxSpeed").toIntOrNull() ?: 1).coerceIn(1, 10_000)).toString())
+                .put("ippro", "IPV4")
+        }
+        val reply = api.call(Cmd.PARENTAL_CONTROL_SPEED, "POST",
+            mapOf("success" to true, "datas" to JSONArray(merged.take(MAX_RULES))), timeoutMs = 20_000)
+        checkAllowed(reply)
+        if (wanted.isNotEmpty()) {
+            val mode = api.call(Cmd.PARENT_MODEL)
+            if (mode.optString("enable") != "1") {
+                checkAllowed(api.call(Cmd.PARENT_MODEL, "POST", mapOf("enable" to "1"), timeoutMs = 20_000))
+            }
+        }
     }
 
     /** Limits the app manages (rules whose remark starts with a MAC). */
@@ -68,7 +104,9 @@ class SpeedLimiter(private val api: RouterApi) {
         require(m.length == 17) { "This device has no valid MAC address" }
         require(ip.isNotBlank()) { "This device has no IP address" }
         val label = name.replace(Regex("[^A-Za-z0-9 ._-]"), "").take(20)
-        val list = rules().filterNot { macOf(it) == m || (it.optString("ip") == ip && it.optString("ippro", "IPV4") == "IPV4") }
+        val all = rules()
+        val before = copy(all)
+        val list = all.filterNot { macOf(it) == m || (it.optString("ip") == ip && it.optString("ippro", "IPV4") == "IPV4") }
             .toMutableList()
         if (list.size >= MAX_RULES) throw RouterApi.ApiException("The router's speed limit list is full ($MAX_RULES rules).")
         list += JSONObject()
@@ -77,14 +115,14 @@ class SpeedLimiter(private val api: RouterApi) {
             .put("maxSpeed", kBps.toString())
             .put("remark", "$m $label".trim())
             .put("ippro", "IPV4")
-        save(list)
+        save(list, before)
     }
 
     suspend fun remove(mac: String) {
         val m = WifiBlocker.normalize(mac)
         val list = rules()
         val rest = list.filterNot { macOf(it) == m }
-        if (rest.size != list.size) save(rest)
+        if (rest.size != list.size) save(rest, copy(list))
     }
 
     /**
@@ -93,6 +131,7 @@ class SpeedLimiter(private val api: RouterApi) {
      */
     suspend fun sync(clients: List<Client>): List<Limit> {
         val list = rules()
+        val before = copy(list)
         var changed = false
         val ipOwner = clients.associate { it.ip to WifiBlocker.normalize(it.mac) }
         for (rule in list) {
@@ -109,7 +148,24 @@ class SpeedLimiter(private val api: RouterApi) {
                 }
             }
         }
-        if (changed) save(list)
+        if (changed) save(list, before)
+        else runCatching {
+            // Limits set before the parental-control copy existed: add the copy once.
+            val j = api.call(Cmd.PARENTAL_CONTROL_SPEED, "GET", mapOf("getfun" to true))
+            val arr = j.optJSONArray("datas") ?: JSONArray()
+            val have = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+                .associate { it.optString("ip") to it.optString("maxSpeed") }
+            val missing = list.any {
+                macOf(it) != null && it.opt("enableRule")?.toString() != "false" &&
+                    have[it.optString("ip")] != ((it.optString("maxSpeed").toIntOrNull() ?: 1).coerceIn(1, 10_000)).toString()
+            }
+            val parentalOff = list.any { macOf(it) != null && it.opt("enableRule")?.toString() != "false" } &&
+                api.call(Cmd.PARENT_MODEL).optString("enable") != "1"
+            if (missing || parentalOff) {
+                mirrorToParental(list, before)
+                api.call(Cmd.APPLY_FILTER, "POST", timeoutMs = 20_000)
+            }
+        }
         return list.mapNotNull { toLimit(it) }
     }
 }
