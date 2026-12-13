@@ -1,5 +1,8 @@
 package lk.thisara.s50control.ui.screens
 
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import lk.thisara.s50control.data.SpeedLimiter
 import lk.thisara.s50control.ui.theme.Rose
 import lk.thisara.s50control.ui.ConfirmDialog
@@ -297,96 +300,134 @@ private fun DevicesCard(
     onUnblock: (DeviceBlocker.Entry) -> Unit,
 ) {
     fun same(a: String, b: String) = WifiBlocker.normalize(a) == WifiBlocker.normalize(b)
+    // This phone first, then by name; blocked devices last.
+    val sorted = clients.sortedWith(compareBy<Client>(
+        { c -> blocked.any { same(it.mac, c.mac) } },
+        { c -> !(myIp != null && c.ip == myIp) },
+        { c -> c.name.lowercase() },
+    ))
+    val offline = blocked.filter { b -> clients.none { same(it.mac, b.mac) } }
+
     AppCard("Connected devices", Icons.Outlined.Devices, Emerald,
         trailing = { StatusPill("${clients.size} online", Emerald) }) {
         if (clients.isEmpty()) EmptyState(Icons.Outlined.Devices, "No devices connected")
-        clients.forEachIndexed { i, c ->
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            val wifi = c.iface.startsWith("wlan", true)
+        sorted.forEachIndexed { i, c ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
             val isMe = myIp != null && c.ip == myIp
             val block = blocked.firstOrNull { same(it.mac, c.mac) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                val phone = c.name.contains("phone", true) || c.name.contains("pixel", true) ||
-                    c.name.contains("android", true) || c.name.contains("galaxy", true) || c.name.contains("iphone", true)
-                IconBubble(if (block != null) Icons.Outlined.Block else if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Laptop,
-                    if (block != null) Rose else Emerald, 40)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(c.name, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
-                        if (isMe) { Spacer(Modifier.width(6.dp)); StatusPill("This phone", Indigo) }
-                        if (block != null) { Spacer(Modifier.width(6.dp)); StatusPill("No internet", Rose) }
-                    }
-                    val limit = limits.firstOrNull { it.enabled && same(it.mac, c.mac) }
-                    if (limit != null && block == null) {
-                        Spacer(Modifier.height(3.dp))
-                        StatusPill("Max ${formatMbps(SpeedLimiter.kBpsToMbps(limit.kBps))}", Amber)
-                    }
-                    Text("${c.ip} · ${if (wifi) "Wi-Fi" else c.iface.uppercase().ifBlank { "LAN" }}",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(c.mac.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (block == null && !(busyMac != null && same(busyMac, c.mac))) {
-                    IconButton(onClick = { onLimit(c) }, enabled = busyMac == null, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Outlined.Speed, "Speed limit", tint = Amber)
-                    }
-                    Spacer(Modifier.width(4.dp))
-                }
-                when {
-                    busyMac != null && same(busyMac, c.mac) -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    block != null -> UnblockButton(enabled = busyMac == null) { onUnblock(block) }
-                    !isMe -> OutlinedButton(
-                        onClick = { onBlock(c) },
-                        enabled = busyMac == null,
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier.height(34.dp),
-                    ) {
-                        Icon(Icons.Outlined.Block, null, tint = Rose, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Block", color = Rose, style = MaterialTheme.typography.labelLarge)
+            val limit = limits.firstOrNull { it.enabled && same(it.mac, c.mac) }
+            DeviceRow(
+                name = c.name,
+                detail = "${c.ip} · ${if (c.iface.startsWith("wlan", true)) "Wi-Fi" else c.iface.uppercase().ifBlank { "LAN" }}",
+                icon = when {
+                    block != null -> Icons.Outlined.Block
+                    c.name.contains("phone", true) || c.name.contains("pixel", true) || c.name.contains("android", true) ||
+                        c.name.contains("galaxy", true) || c.name.contains("iphone", true) -> Icons.Outlined.PhoneAndroid
+                    else -> Icons.Outlined.Laptop
+                },
+                color = if (block != null) Rose else Emerald,
+                tags = buildList {
+                    if (isMe) add("This phone" to Indigo)
+                    if (block != null) add("No internet" to Rose)
+                    else if (limit != null) add("Max ${formatMbps(SpeedLimiter.kBpsToMbps(limit.kBps))}" to Amber)
+                },
+                busy = busyMac != null && same(busyMac, c.mac),
+            ) {
+                if (block != null) {
+                    UnblockButton(enabled = busyMac == null) { onUnblock(block) }
+                } else {
+                    ActionIcon(Icons.Outlined.Speed, "Speed limit", Amber, enabled = busyMac == null) { onLimit(c) }
+                    if (!isMe) {
+                        Spacer(Modifier.width(8.dp))
+                        ActionIcon(Icons.Outlined.Block, "Block", Rose, enabled = busyMac == null) { onBlock(c) }
                     }
                 }
             }
         }
 
-        // Blocked devices that aren't connected right now.
-        val offline = blocked.filter { b -> clients.none { same(it.mac, b.mac) } }
         if (offline.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Block, null, tint = Rose, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Blocked (not connected now)", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                StatusPill("${offline.size}", Rose)
-            }
+            Text("BLOCKED · NOT CONNECTED", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             offline.forEach { b ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconBubble(Icons.Outlined.Block, Rose, 40)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(b.name.ifBlank { "Blocked device" }, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(b.mac + if (b.viaWifi) " · blocked from Wi-Fi" else "",
-                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (busyMac != null && same(busyMac, b.mac)) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    else UnblockButton(enabled = busyMac == null) { onUnblock(b) }
-                }
+                DeviceRow(
+                    name = b.name.ifBlank { "Blocked device" },
+                    detail = b.mac + if (b.viaWifi) " · blocked from Wi-Fi" else "",
+                    icon = Icons.Outlined.Block,
+                    color = Rose,
+                    tags = emptyList(),
+                    busy = busyMac != null && same(busyMac, b.mac),
+                ) { UnblockButton(enabled = busyMac == null) { onUnblock(b) } }
             }
         }
     }
 }
 
+/** One device: icon, name with small status tags, one detail line, and its action buttons. */
 @Composable
-private fun UnblockButton(enabled: Boolean, onClick: () -> Unit) {
-    Button(
+private fun DeviceRow(
+    name: String,
+    detail: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    tags: List<Pair<String, Color>>,
+    busy: Boolean,
+    actions: @Composable () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconBubble(icon, color, 42)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            if (tags.isNotEmpty()) {
+                Spacer(Modifier.height(4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { tags.forEach { (t, c) -> SmallTag(t, c) } }
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+        else Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+    }
+}
+
+@Composable
+private fun SmallTag(text: String, color: Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+/** Square tinted icon button used for a device's actions. */
+@Composable
+private fun ActionIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, color: Color,
+                       enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalIconButton(
         onClick = onClick,
         enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Good),
-        modifier = Modifier.height(34.dp),
-    ) { Text("Unblock", style = MaterialTheme.typography.labelLarge) }
+        shape = RoundedCornerShape(12.dp),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = color.copy(alpha = 0.12f), contentColor = color),
+        modifier = Modifier.size(40.dp),
+    ) { Icon(icon, label, modifier = Modifier.size(20.dp)) }
+}
+
+@Composable
+private fun UnblockButton(enabled: Boolean, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Good.copy(alpha = 0.14f), contentColor = Good),
+        modifier = Modifier.height(40.dp),
+    ) { Text("Unblock", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold) }
 }
 
 /** This phone's IPv4 address on Wi-Fi, to stop it from blocking itself. */
