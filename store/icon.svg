@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1E88E5"/><stop offset="1" stop-color="#0D47A1"/></linearGradient></defs>
-<rect width="512" height="512" fill="url(#g)"/>
-<g transform="translate(256 256) scale(5.4) translate(-54 -59)"><g fill="none"><path fill="#FFFFFF" d="M34,60h40a4,4 0 0 1 4,4v8a4,4 0 0 1 -4,4h-40a4,4 0 0 1 -4,-4v-8a4,4 0 0 1 4,-4z"/><path fill="#1565C0" d="M40,66h4v4h-4zM48,66h4v4h-4z"/><path stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" d="M44,48a14,14 0 0 1 20,0M38,42a22,22 0 0 1 32,0"/><path fill="#FFFFFF" d="M54,56m-4,0a4,4 0 1 1 8,0a4,4 0 1 1 -8,0"/></g></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="10 12 88 88"><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4F46E5"/><stop offset="0.55" stop-color="#6D28D9"/><stop offset="1" stop-color="#9333EA"/></linearGradient>
+<radialGradient id="hl" cx="0.25" cy="0.2" r="0.7"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.28"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient>
+<linearGradient id="arc" gradientUnits="userSpaceOnUse" x1="32" y1="70" x2="76" y2="40"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#67E8F9"/></linearGradient>
+
+</defs>
+<rect x="0" y="0" width="108" height="108" fill="url(#bg)"/><rect width="108" height="108" fill="url(#hl)"/><path d="M37.03,72.97 A24,24 0 1 1 70.97,72.97" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="5" stroke-linecap="round"/>
+<path d="M37.03,72.97 A24,24 0 1 1 76.55,47.79" fill="none" stroke="url(#arc)" stroke-width="5" stroke-linecap="round"/>
+<rect x="40" y="61" width="5.5" height="7" rx="2" fill="#FFFFFF"/>
+<rect x="47.5" y="56" width="5.5" height="12" rx="2" fill="#FFFFFF"/>
+<rect x="55" y="51" width="5.5" height="17" rx="2" fill="#FFFFFF"/>
+<rect x="62.5" y="45" width="5.5" height="23" rx="2" fill="#67E8F9"/></svg>
