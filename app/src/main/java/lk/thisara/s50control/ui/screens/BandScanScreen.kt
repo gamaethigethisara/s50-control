@@ -270,7 +270,7 @@ fun BandScanScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
 
             AppCard("Before you start", Icons.Outlined.Info, Amber) {
-                Bullet("About $tests tests, roughly ${(tests * 35 + 59) / 60} minutes.")
+                Bullet("About $tests tests, roughly ${(tests * 45 + 59) / 60} minutes (combinations wait up to 45 s for CA to start).")
                 Bullet("Uses up to about $maxMb MB of mobile data (less on slow bands).")
                 Bullet("Keep this phone on the router's Wi-Fi and pause other downloads, or the results will be off.")
                 Bullet("If Xray is running on the router, the test measures speed through your server.")
@@ -365,6 +365,7 @@ private fun ResultRow(t: BandScan.Trial, top: Double, isBest: Boolean, onUse: ((
                     t.sinr?.let { add("SINR $it") }
                     if (t.loss > 0) add("${(t.loss * 100).toInt()} % lost")
                     if (t.dropped) add("unstable")
+                    if ((t.bands == null || t.bands.size > 1) && !t.ca) add("no CA")
                     if (t.runs > 1) add("${t.runs} runs")
                     if (t.bands == null && t.connectedOn.isNotEmpty()) add("on ${bandSetLabel(t.connectedOn)}")
                 }

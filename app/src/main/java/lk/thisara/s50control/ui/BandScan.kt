@@ -218,6 +218,8 @@ class BandScan(private val vm: AppViewModel, private val speed: SpeedTest) {
     private fun servingBands(s: JSONObject?) =
         s?.optString("currentband").orEmpty().split("-", ",", "+").mapNotNull { it.trim().toIntOrNull() }.distinct()
 
+    private fun hasCa(s: JSONObject?) = s?.optString("ca_state") == "1" && servingBands(s).size > 1
+
     private fun intOf(s: JSONObject?, key: String) = s?.optString(key)?.trim()?.toDoubleOrNull()?.roundToInt()
 
     private suspend fun test(bands: List<Int>?, original: BandLocker.State, mode: Mode, net: android.net.Network?): Trial {
@@ -248,8 +250,31 @@ class BandScan(private val vm: AppViewModel, private val speed: SpeedTest) {
         if (sig == null) return Trial(bands, if (onWrongBand) Status.NOT_APPLIED else Status.NO_SIGNAL)
         delay(if (demo) 300 else 3_000) // let the connection settle
 
+        // Carrier aggregation often starts some seconds after the connection, and the extra band
+        // is usually switched on only while data is flowing. So wait for it, with a small
+        // download now and then to wake it up, before measuring.
+        if ((bands == null || bands.size > 1) && !hasCa(sig)) {
+            step = "Waiting for CA on $label…"
+            val started = System.currentTimeMillis()
+            val waitMs = if (demo) 1_500L else if (bands == null) 30_000L else 45_000L
+            var nudges = 0
+            while (System.currentTimeMillis() - started < waitMs) {
+                val elapsed = System.currentTimeMillis() - started
+                if (!demo && net != null && (nudges == 0 || (nudges == 1 && elapsed > waitMs / 2))) {
+                    nudges++
+                    runCatching { dataUsed += speed.download(net, 2_000_000L, 4_000, 2).bytes }
+                }
+                val s = runCatching { vm.router { signal() } }.getOrNull()
+                if (hasCa(s) && (bands == null || bands.containsAll(servingBands(s)))) { sig = s; break }
+                delay(if (demo) 300 else 2_000)
+            }
+            // CA is up: give it a few seconds to settle before the speed test.
+            if (hasCa(sig)) delay(if (demo) 200 else 4_000)
+        }
+        sig!!
+
         val serving = servingBands(sig)
-        val ca = sig.optString("ca_state") == "1"
+        val ca = hasCa(sig)
         val rsrp1 = intOf(sig, "RSRP"); val sinr1 = intOf(sig, "SINR")
 
         val result: Trial
@@ -275,8 +300,10 @@ class BandScan(private val vm: AppViewModel, private val speed: SpeedTest) {
             val after = runCatching { vm.router { signal() } }.getOrNull()
             val stillOnline = runCatching { vm.router { sysInfo() } }.getOrNull()?.optString("connectStatus") == "connect"
             val rsrp2 = intOf(after, "RSRP"); val sinr2 = intOf(after, "SINR")
+            // CA counts if it was on before or after the speed test (it can start under load).
+            val servingAll = (serving + servingBands(after).filter { bands == null || it in bands }).distinct()
             result = Trial(
-                bands, Status.OK, serving, ca, down.mbps, up.mbps, ping.ms, ping.jitterMs, ping.loss,
+                bands, Status.OK, servingAll, ca || hasCa(after), down.mbps, up.mbps, ping.ms, ping.jitterMs, ping.loss,
                 rsrp = listOfNotNull(rsrp1, rsrp2).takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
                 sinr = listOfNotNull(sinr1, sinr2).takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
                 dropped = !stillOnline || servingBands(after).let { it.isNotEmpty() && bands != null && !bands.containsAll(it) },
