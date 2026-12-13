@@ -47,6 +47,7 @@ import lk.thisara.s50control.ui.GlassBackground
 import lk.thisara.s50control.ui.UpdateDialog
 import lk.thisara.s50control.ui.screens.AdvancedViewerScreen
 import lk.thisara.s50control.ui.screens.BandLockScreen
+import lk.thisara.s50control.ui.screens.BandScanScreen
 import lk.thisara.s50control.ui.screens.DataScreen
 import lk.thisara.s50control.ui.screens.HomeScreen
 import lk.thisara.s50control.ui.screens.LoginScreen
@@ -147,7 +148,8 @@ private fun MainShell(vm: AppViewModel) {
             composable("more") { MoreScreen(vm, nav) }
             composable("advanced") { AdvancedViewerScreen(vm, onBack = { nav.popBackStack() }) }
             composable("web") { WebPanelScreen(vm, onBack = { nav.popBackStack() }) }
-            composable("bandlock") { BandLockScreen(vm) }
+            composable("bandlock") { BandLockScreen(vm, onFindBest = { nav.navigate("bandscan") }) }
+            composable("bandscan") { BandScanScreen(vm, onBack = { nav.popBackStack() }) }
         }
     }
     }

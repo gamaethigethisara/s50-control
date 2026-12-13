@@ -1,5 +1,7 @@
 package lk.thisara.s50control.ui.screens
 
+import androidx.compose.material.icons.outlined.AutoAwesome
+import lk.thisara.s50control.ui.theme.Amber
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +70,7 @@ import org.json.JSONObject
 private fun bandsLabel(bands: List<Int>) = bands.sorted().joinToString(" + ") { "B$it" }
 
 @Composable
-fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
+fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null, onFindBest: (() -> Unit)? = null) {
     val locker = vm.bandLocker
     var state by remember { mutableStateOf<BandLocker.State?>(null) }
     var signal by remember { mutableStateOf<JSONObject?>(null) }
@@ -141,6 +143,24 @@ fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null) {
 
         if (st == null && error == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp))
         error?.let { ErrorBanner(it) }
+
+        if (onFindBest != null) {
+            AppCard("Find the best band automatically", Icons.Outlined.AutoAwesome, Amber,
+                trailing = { if (vm.bandScan.running) StatusPill("Testing", Amber) }) {
+                Text("Tests each band your SIM's network uses, measures speed and stability, and locks the best one.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onFindBest,
+                    colors = ButtonDefaults.buttonColors(containerColor = Amber),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Icon(Icons.Outlined.AutoAwesome, null); Spacer(Modifier.width(8.dp))
+                    Text(if (vm.bandScan.running) "View the running test" else "Start best band finder", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
 
         if (st != null) {
             AppCard("Choose bands", Icons.Outlined.CellTower, Indigo,

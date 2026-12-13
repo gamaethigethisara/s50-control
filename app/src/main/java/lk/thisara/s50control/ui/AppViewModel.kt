@@ -27,6 +27,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val xray = XrayApi(prefs.host)
     val updater = Updater(app)
     val bandLocker = BandLocker(api)
+    val bandScan = BandScan(this, lk.thisara.s50control.data.SpeedTest(app))
 
     // ---------- App updates ----------
     var update by mutableStateOf<Updater.Release?>(null)
@@ -164,6 +165,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun logout() {
+        bandScan.cancel()
         if (demoMode) {
             poller?.cancel(); poller = null
             api.demo = false

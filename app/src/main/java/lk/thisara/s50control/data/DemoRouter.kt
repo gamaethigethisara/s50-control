@@ -52,6 +52,14 @@ object DemoRouter {
     private var activeProfile = "sg-1"
     private val profiles = linkedMapOf("sg-1" to "Singapore", "in-1" to "India")
 
+    /** Bands the demo router is "connected" on: B3+B8 normally, or the locked bands that have signal. */
+    private fun demoServing(): List<Int> {
+        if (bands.optString("band_4g_switch") != "1") return listOf(3, 8)
+        val locked = BandLocker.bandsFromHex(bands.optString("band_4g_mask"))
+        // In the demo, B5 and B38/B40 have no signal; the router aggregates at most two bands.
+        return locked.filter { it !in setOf(5, 38, 40) }.take(2)
+    }
+
     private fun copyIn(target: JSONObject, extra: Map<String, Any?>, vararg keys: String) {
         keys.forEach { k -> extra[k]?.let { target.put(k, it.toString()) } }
     }
@@ -74,7 +82,7 @@ object DemoRouter {
             Cmd.SYS_INFO_NETWORK -> obj(
                 "network_operator" to "Demo Mobile", "network_type_str" to "4G LTE", "signal_lvl" to "4",
                 "RSRP" to (-86 - (secs % 4)).toString(), "RSRQ" to "-9", "SINR" to (15 - (secs % 3)).toString(),
-                "currentband" to "3-8", "ca_state" to "1",
+                "currentband" to demoServing().joinToString("-"), "ca_state" to if (demoServing().size > 1) "1" else "0",
                 "flow_dl" to String.format(Locale.US, "%.1f", 49_600.0 + secs * 2.3), "flow_ul" to String.format(Locale.US, "%.1f", 5_050.0 + secs * 0.25),
                 "success" to true,
             )
