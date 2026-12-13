@@ -143,6 +143,13 @@ object DemoRouter {
             } else obj("datas" to parentalSpeed, "success" to true)
             Cmd.MAC_DEFAULT_FILTER -> obj("datas" to fwDefaults, "success" to true)
             Cmd.APPLY_FILTER -> ok()
+            // Demo: the laptop is still in the DHCP list but has left the Wi-Fi.
+            Cmd.WIFI24G_LIST_INFO -> obj("wlan24g_wifi_info" to "", "success" to true)
+            Cmd.WIFI5G_LIST_INFO -> obj("wlan5g_wifi_info" to JSONArray(listOf(
+                obj("mac" to "02:11:22:33:44:01", "ip" to "192.168.8.100", "user" to "Pixel-5"),
+                obj("mac" to "02:11:22:33:44:02", "ip" to "192.168.8.101", "user" to "Living-room-TV"),
+                obj("mac" to "02:11:22:33:44:04", "ip" to "192.168.8.103", "user" to "Game-console"),
+            )), "success" to true)
             Cmd.WIRELESS_MACFILTER -> {
                 val sub = extra["subcmd"]?.toString() ?: "1"
                 if (post) {

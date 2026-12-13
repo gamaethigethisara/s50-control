@@ -113,9 +113,18 @@ class RouterApi(var host: String = "192.168.8.1") {
     suspend fun networkMode(): JSONObject = call(Cmd.NETWORKSET_MODE)
     suspend fun upnp(): JSONObject = call(Cmd.FW_UPNP_STATUS)
 
+    /**
+     * Devices connected right now.
+     *
+     * The DHCP list (cmd 223) keeps a device until its IP lease runs out, hours after it has left
+     * the Wi-Fi. So Wi-Fi devices are checked against the routers' lists of stations that are
+     * associated now: cmd 224 (2.4 GHz, "wlan24g_wifi_info") and cmd 225 (5 GHz, "wlan5g_wifi_info").
+     * An empty list comes back as "". Wired (LAN) devices can only come from the DHCP list.
+     * If the station lists can't be read, the DHCP list is used as it is.
+     */
     suspend fun clients(): List<Client> {
         val arr = call(Cmd.DHCPCLIENT_INFO).optJSONArray("dhcp_list_info") ?: JSONArray()
-        return (0 until arr.length()).map { i ->
+        val dhcp = (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             Client(
                 name = o.optString("hostname").takeUnless { it.isBlank() || it == "*" } ?: "Unknown device",
@@ -124,6 +133,40 @@ class RouterApi(var host: String = "192.168.8.1") {
                 iface = o.optString("interface"),
             )
         }
+        val stations = runCatching { wifiStations() }.getOrNull() ?: return dhcp
+        val key = { mac: String -> mac.filter { it.isLetterOrDigit() }.lowercase() }
+        val online = stations.associateBy { key(it.mac) }
+        val result = dhcp.filter { c -> !c.iface.startsWith("wlan", true) || key(c.mac) in online }.toMutableList()
+        // Wi-Fi devices with a fixed IP never ask DHCP, so they are only in the station lists.
+        stations.filter { s -> result.none { key(it.mac) == key(s.mac) } }.forEach { result += it }
+        return result
+    }
+
+    /** Wi-Fi stations associated now (both bands), or null when the router doesn't give the lists. */
+    private suspend fun wifiStations(): List<Client>? {
+        val bands = listOf(Cmd.WIFI24G_LIST_INFO to "wlan24g_wifi_info", Cmd.WIFI5G_LIST_INFO to "wlan5g_wifi_info")
+        val out = mutableListOf<Client>()
+        var known = 0
+        for ((cmd, field) in bands) {
+            val j = call(cmd)
+            when (val v = j.opt(field)) {
+                is JSONArray -> {
+                    known++
+                    for (i in 0 until v.length()) {
+                        val o = v.optJSONObject(i) ?: continue
+                        out += Client(
+                            name = o.optString("user").takeUnless { it.isBlank() || it == "*" } ?: "Unknown device",
+                            ip = o.optString("ip"),
+                            mac = o.optString("mac"),
+                            iface = "wlan",
+                        )
+                    }
+                }
+                is String -> known++ // "" = nobody on this band
+                else -> {}
+            }
+        }
+        return if (known == bands.size) out else null
     }
 
     // ---------- Write ----------
@@ -372,6 +415,8 @@ object Cmd {
     const val VPN_CONFIG = 272
     const val DDOS_PROTECTION = 275
     const val WIRELESS_MACFILTER = 278
+    const val WIFI24G_LIST_INFO = 224
+    const val WIFI5G_LIST_INFO = 225
     const val APPLY_FILTER = 20
     const val MAC_FILTER = 23
     const val SPEED_LIMIT = 25
