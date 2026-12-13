@@ -2,6 +2,7 @@ package lk.thisara.s50control.ui.screens
 
 import lk.thisara.s50control.ui.theme.Rose
 import lk.thisara.s50control.ui.ConfirmDialog
+import lk.thisara.s50control.data.DeviceBlocker
 import lk.thisara.s50control.data.WifiBlocker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.PaddingValues
@@ -95,7 +96,7 @@ fun HomeScreen(vm: AppViewModel) {
     var clients by remember { mutableStateOf<List<Client>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
-    var blockState by remember { mutableStateOf<WifiBlocker.State?>(null) }
+    var blockState by remember { mutableStateOf<DeviceBlocker.State?>(null) }
     var askBlock by remember { mutableStateOf<Client?>(null) }
     var busyMac by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -117,7 +118,7 @@ fun HomeScreen(vm: AppViewModel) {
                     dv?.let { dev = it.await() }
                 }
                 // The Wi-Fi block list changes rarely: read it every 15 s.
-                if (round % 3 == 0) runCatching { vm.router { vm.wifiBlocker.state() } }.onSuccess { blockState = it }
+                if (round % 3 == 0) runCatching { vm.router { vm.deviceBlocker.state() } }.onSuccess { blockState = it }
                 error = null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -182,8 +183,8 @@ fun HomeScreen(vm: AppViewModel) {
                     busyMac = b.mac
                     vm.action("${b.name.ifBlank { "Device" }} unblocked") {
                         try {
-                            vm.router { vm.wifiBlocker.unblock(b.mac) }
-                            blockState = vm.router { vm.wifiBlocker.state() }
+                            vm.router { vm.deviceBlocker.unblock(b) }
+                            blockState = vm.router { vm.deviceBlocker.state() }
                         } finally { busyMac = null }
                     }
                 },
@@ -195,8 +196,8 @@ fun HomeScreen(vm: AppViewModel) {
     askBlock?.let { c ->
         ConfirmDialog(
             title = "Block ${c.name}?",
-            text = "It will be disconnected from the router's Wi-Fi (2.4 GHz and 5 GHz) and can't connect again " +
-                "until you unblock it. The Wi-Fi may restart for a few seconds.",
+            text = "It stays connected but can't use the internet until you unblock it. " +
+                "Other devices aren't affected.",
             confirm = "Block",
             destructive = true,
             onConfirm = {
@@ -204,9 +205,8 @@ fun HomeScreen(vm: AppViewModel) {
                 busyMac = c.mac
                 vm.action("${c.name} blocked") {
                     try {
-                        vm.router { vm.wifiBlocker.block(c.mac, c.name) }
-                        blockState = vm.router { vm.wifiBlocker.state() }
-                        clients = clients.filterNot { WifiBlocker.normalize(it.mac) == WifiBlocker.normalize(c.mac) }
+                        vm.router { vm.deviceBlocker.block(c.mac, c.name) }
+                        blockState = vm.router { vm.deviceBlocker.state() }
                     } finally { busyMac = null }
                 }
             },
@@ -249,12 +249,13 @@ private fun InternetCard(sys: JSONObject, signal: JSONObject?) {
 @Composable
 private fun DevicesCard(
     clients: List<Client>,
-    blocked: List<WifiBlocker.Entry>,
+    blocked: List<DeviceBlocker.Entry>,
     myIp: String?,
     busyMac: String?,
     onBlock: (Client) -> Unit,
-    onUnblock: (WifiBlocker.Entry) -> Unit,
+    onUnblock: (DeviceBlocker.Entry) -> Unit,
 ) {
+    fun same(a: String, b: String) = WifiBlocker.normalize(a) == WifiBlocker.normalize(b)
     AppCard("Connected devices", Icons.Outlined.Devices, Emerald,
         trailing = { StatusPill("${clients.size} online", Emerald) }) {
         if (clients.isEmpty()) EmptyState(Icons.Outlined.Devices, "No devices connected")
@@ -262,24 +263,27 @@ private fun DevicesCard(
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             val wifi = c.iface.startsWith("wlan", true)
             val isMe = myIp != null && c.ip == myIp
+            val block = blocked.firstOrNull { same(it.mac, c.mac) }
             Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 val phone = c.name.contains("phone", true) || c.name.contains("pixel", true) ||
                     c.name.contains("android", true) || c.name.contains("galaxy", true) || c.name.contains("iphone", true)
-                IconBubble(if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Laptop, Emerald, 40)
+                IconBubble(if (block != null) Icons.Outlined.Block else if (phone) Icons.Outlined.PhoneAndroid else Icons.Outlined.Laptop,
+                    if (block != null) Rose else Emerald, 40)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(c.name, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
                         if (isMe) { Spacer(Modifier.width(6.dp)); StatusPill("This phone", Indigo) }
+                        if (block != null) { Spacer(Modifier.width(6.dp)); StatusPill("No internet", Rose) }
                     }
                     Text("${c.ip} · ${if (wifi) "Wi-Fi" else c.iface.uppercase().ifBlank { "LAN" }}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(c.mac.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 when {
-                    busyMac != null && WifiBlocker.normalize(busyMac) == WifiBlocker.normalize(c.mac) ->
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    wifi && !isMe -> OutlinedButton(
+                    busyMac != null && same(busyMac, c.mac) -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    block != null -> UnblockButton(enabled = busyMac == null) { onUnblock(block) }
+                    !isMe -> OutlinedButton(
                         onClick = { onBlock(c) },
                         enabled = busyMac == null,
                         contentPadding = PaddingValues(horizontal = 12.dp),
@@ -293,39 +297,44 @@ private fun DevicesCard(
             }
         }
 
-        if (blocked.isNotEmpty()) {
+        // Blocked devices that aren't connected right now.
+        val offline = blocked.filter { b -> clients.none { same(it.mac, b.mac) } }
+        if (offline.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Block, null, tint = Rose, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Blocked from Wi-Fi", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                StatusPill("${blocked.size}", Rose)
+                Text("Blocked (not connected now)", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                StatusPill("${offline.size}", Rose)
             }
-            blocked.forEach { b ->
+            offline.forEach { b ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconBubble(Icons.Outlined.Block, Rose, 40)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(b.name.ifBlank { "Blocked device" }, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(b.mac, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(b.mac + if (b.viaWifi) " · blocked from Wi-Fi" else "",
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (busyMac != null && WifiBlocker.normalize(busyMac) == b.mac) {
-                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    } else {
-                        Button(
-                            onClick = { onUnblock(b) },
-                            enabled = busyMac == null,
-                            contentPadding = PaddingValues(horizontal = 12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Good),
-                            modifier = Modifier.height(34.dp),
-                        ) { Text("Unblock", style = MaterialTheme.typography.labelLarge) }
-                    }
+                    if (busyMac != null && same(busyMac, b.mac)) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    else UnblockButton(enabled = busyMac == null) { onUnblock(b) }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun UnblockButton(enabled: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Good),
+        modifier = Modifier.height(34.dp),
+    ) { Text("Unblock", style = MaterialTheme.typography.labelLarge) }
 }
 
 /** This phone's IPv4 address on Wi-Fi, to stop it from blocking itself. */

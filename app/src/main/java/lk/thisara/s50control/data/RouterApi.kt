@@ -372,6 +372,9 @@ object Cmd {
     const val VPN_CONFIG = 272
     const val DDOS_PROTECTION = 275
     const val WIRELESS_MACFILTER = 278
+    const val APPLY_FILTER = 20
+    const val MAC_FILTER = 23
+    const val MAC_DEFAULT_FILTER = 30
     const val GET_NEIGHBOR_INFO = 282
     const val FW_UPNP_STATUS = 333
     const val REMOTE_WEBPORT_SETTING = 334

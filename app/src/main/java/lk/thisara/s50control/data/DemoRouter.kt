@@ -48,6 +48,13 @@ object DemoRouter {
         .flatMap { d -> d.optJSONArray("maclist")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("mac") } } ?: emptyList() }
         .map { WifiBlocker.normalize(it) }.toSet()
 
+    /** Demo firewall MAC filter (cmd 23) and its default policy (cmd 30). */
+    private var fwRules = JSONArray()
+    private val fwDefaults = JSONArray(listOf(
+        JSONObject().put("enableRule", true).put("acceptAll", "true").put("ippro", "IPV4"),
+        JSONObject().put("enableRule", true).put("acceptAll", "true").put("ippro", "IPV6"),
+    ))
+
     private val sms = mutableListOf(
         Triple("3", "Demo Mobile", "Your data balance is 62.6 GB, valid until 31 December."),
         Triple("2", "Demo Mobile", "Thank you for recharging. Your 100 GB plan is now active."),
@@ -105,6 +112,12 @@ object DemoRouter {
                 obj("hostname" to "Laptop", "ip" to "192.168.8.102", "mac" to "02:11:22:33:44:03", "interface" to "wlan"),
                 obj("hostname" to "Game-console", "ip" to "192.168.8.103", "mac" to "02:11:22:33:44:04", "interface" to "wlan"),
             ).filter { WifiBlocker.normalize(it.optString("mac")) !in demoBlocked() }), "success" to true)
+            Cmd.MAC_FILTER -> if (post) {
+                (extra["datas"] as? JSONArray)?.let { fwRules = JSONArray(it.toString()) }
+                ok()
+            } else obj("datas" to fwRules, "success" to true)
+            Cmd.MAC_DEFAULT_FILTER -> obj("datas" to fwDefaults, "success" to true)
+            Cmd.APPLY_FILTER -> ok()
             Cmd.WIRELESS_MACFILTER -> {
                 val sub = extra["subcmd"]?.toString() ?: "1"
                 if (post) {
