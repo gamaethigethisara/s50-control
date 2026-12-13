@@ -235,8 +235,9 @@ fun BandScanScreen(vm: AppViewModel, onBack: () -> Unit) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (operator != null) "Greyed bands aren't used by ${operator!!.name}. Bands with no signal where you are get skipped automatically."
-                        else "Bands with no signal where you are get skipped automatically.",
+                        (if (operator != null) "Greyed bands aren't used by ${operator!!.name}. " else "") +
+                            "Bands with no signal where you are get skipped automatically. " +
+                            "The router can combine at most two bands (CA), so pairs of the fastest bands are tested.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

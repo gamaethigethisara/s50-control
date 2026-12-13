@@ -27,7 +27,8 @@ import kotlin.random.Random
  * Order of tests:
  *  1. Automatic (all bands) - the baseline to beat.
  *  2. Each chosen band on its own. Bands with no signal here are skipped.
- *  3. Pairs of the three fastest single bands, and those three together (carrier aggregation).
+ *  3. Pairs of the three fastest single bands (carrier aggregation). The ZLT S50 aggregates at
+ *     most two bands, so three-band sets are not tested.
  *  4. Standard/Thorough: the two best are tested again and averaged, so one lucky run can't win.
  *
  * A band setting only replaces Automatic when it is at least 10 % better. If the test is
@@ -95,8 +96,7 @@ class BandScan(private val vm: AppViewModel, private val speed: SpeedTest) {
     fun plannedTests(bandCount: Int, mode: Mode): Int {
         val top = minOf(bandCount, 3)
         val pairs = top * (top - 1) / 2
-        val trio = if (top == 3) 1 else 0
-        return 1 + bandCount + pairs + trio + if (mode.confirm) 2 else 0
+        return 1 + bandCount + pairs + if (mode.confirm) 2 else 0
     }
 
     fun start(scope: CoroutineScope, bands: List<Int>, mode: Mode, autoLock: Boolean) {
@@ -142,12 +142,12 @@ class BandScan(private val vm: AppViewModel, private val speed: SpeedTest) {
             changed = true
             // 2. Each band on its own.
             for (b in bands) results += test(listOf(b), original, mode, net)
-            // 3. Combinations of the three fastest single bands.
+            // 3. Pairs of the three fastest single bands. The router aggregates at most two
+            //    bands (2CA), so a three-band lock would never be faster than the best pair.
             val top = results.filter { it.status == Status.OK && it.bands?.size == 1 }
                 .sortedByDescending { it.score }.take(3).map { it.bands!!.first() }.sorted()
             val combos = buildList {
                 for (i in top.indices) for (j in i + 1 until top.size) add(listOf(top[i], top[j]))
-                if (top.size == 3) add(top)
             }
             testCount = 1 + bands.size + combos.size + if (mode.confirm) 2 else 0
             for (c in combos) results += test(c, original, mode, net)
