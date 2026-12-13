@@ -3,6 +3,10 @@ name: Build APK and Play bundle
 on:
   push:
     branches: [ main ]
+    # Website and store-listing changes don't need a new app build.
+    paths-ignore:
+      - 'docs/**'
+      - 'store/**'
   workflow_dispatch:
 
 permissions:
