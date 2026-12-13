@@ -1,5 +1,6 @@
 package lk.thisara.s50control.ui.screens
 
+import lk.thisara.s50control.data.SpeedLimiter
 import lk.thisara.s50control.ui.theme.Rose
 import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.data.DeviceBlocker
@@ -98,6 +99,8 @@ fun HomeScreen(vm: AppViewModel) {
     var tick by remember { mutableIntStateOf(0) }
     var blockState by remember { mutableStateOf<DeviceBlocker.State?>(null) }
     var askBlock by remember { mutableStateOf<Client?>(null) }
+    var limits by remember { mutableStateOf<List<SpeedLimiter.Limit>>(emptyList()) }
+    var limitFor by remember { mutableStateOf<Client?>(null) }
     var busyMac by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val myIp = remember(clients) { myWifiIp(context) }
@@ -119,6 +122,11 @@ fun HomeScreen(vm: AppViewModel) {
                 }
                 // The Wi-Fi block list changes rarely: read it every 15 s.
                 if (round % 3 == 0) runCatching { vm.router { vm.deviceBlocker.state() } }.onSuccess { blockState = it }
+                // Speed limits follow each device's MAC: move them to its current IP if it changed.
+                if (round % 3 == 0) {
+                    val now = clients
+                    runCatching { vm.router { vm.speedLimiter.sync(now) } }.onSuccess { limits = it }
+                }
                 error = null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -178,6 +186,8 @@ fun HomeScreen(vm: AppViewModel) {
                 blocked = blockState?.blocked.orEmpty(),
                 myIp = myIp,
                 busyMac = busyMac,
+                limits = limits,
+                onLimit = { limitFor = it },
                 onBlock = { askBlock = it },
                 onUnblock = { b ->
                     busyMac = b.mac
@@ -191,6 +201,35 @@ fun HomeScreen(vm: AppViewModel) {
             )
         }
         item { Spacer(Modifier.height(16.dp)) }
+    }
+
+    limitFor?.let { c ->
+        val current = limits.firstOrNull { it.enabled && WifiBlocker.normalize(it.mac) == WifiBlocker.normalize(c.mac) }
+        SpeedLimitDialog(
+            client = c,
+            currentKBps = current?.kBps,
+            onSave = { kBps ->
+                limitFor = null
+                busyMac = c.mac
+                vm.action("${c.name} limited to ${formatMbps(SpeedLimiter.kBpsToMbps(kBps))}") {
+                    try {
+                        vm.router { vm.speedLimiter.set(c.mac, c.ip, c.name, kBps) }
+                        limits = vm.router { vm.speedLimiter.limits() }
+                    } finally { busyMac = null }
+                }
+            },
+            onRemove = {
+                limitFor = null
+                busyMac = c.mac
+                vm.action("Speed limit removed") {
+                    try {
+                        vm.router { vm.speedLimiter.remove(c.mac) }
+                        limits = vm.router { vm.speedLimiter.limits() }
+                    } finally { busyMac = null }
+                }
+            },
+            onDismiss = { limitFor = null },
+        )
     }
 
     askBlock?.let { c ->
@@ -252,6 +291,8 @@ private fun DevicesCard(
     blocked: List<DeviceBlocker.Entry>,
     myIp: String?,
     busyMac: String?,
+    limits: List<SpeedLimiter.Limit>,
+    onLimit: (Client) -> Unit,
     onBlock: (Client) -> Unit,
     onUnblock: (DeviceBlocker.Entry) -> Unit,
 ) {
@@ -276,9 +317,20 @@ private fun DevicesCard(
                         if (isMe) { Spacer(Modifier.width(6.dp)); StatusPill("This phone", Indigo) }
                         if (block != null) { Spacer(Modifier.width(6.dp)); StatusPill("No internet", Rose) }
                     }
+                    val limit = limits.firstOrNull { it.enabled && same(it.mac, c.mac) }
+                    if (limit != null && block == null) {
+                        Spacer(Modifier.height(3.dp))
+                        StatusPill("Max ${formatMbps(SpeedLimiter.kBpsToMbps(limit.kBps))}", Amber)
+                    }
                     Text("${c.ip} · ${if (wifi) "Wi-Fi" else c.iface.uppercase().ifBlank { "LAN" }}",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(c.mac.uppercase(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (block == null && !(busyMac != null && same(busyMac, c.mac))) {
+                    IconButton(onClick = { onLimit(c) }, enabled = busyMac == null, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Outlined.Speed, "Speed limit", tint = Amber)
+                    }
+                    Spacer(Modifier.width(4.dp))
                 }
                 when {
                     busyMac != null && same(busyMac, c.mac) -> CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)

@@ -374,6 +374,7 @@ object Cmd {
     const val WIRELESS_MACFILTER = 278
     const val APPLY_FILTER = 20
     const val MAC_FILTER = 23
+    const val SPEED_LIMIT = 25
     const val MAC_DEFAULT_FILTER = 30
     const val GET_NEIGHBOR_INFO = 282
     const val FW_UPNP_STATUS = 333
