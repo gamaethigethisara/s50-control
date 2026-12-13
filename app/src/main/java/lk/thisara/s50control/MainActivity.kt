@@ -48,6 +48,7 @@ import lk.thisara.s50control.ui.UpdateDialog
 import lk.thisara.s50control.ui.screens.AdvancedViewerScreen
 import lk.thisara.s50control.ui.screens.BandLockScreen
 import lk.thisara.s50control.ui.screens.BandScanScreen
+import lk.thisara.s50control.ui.screens.InternetSourceScreen
 import lk.thisara.s50control.ui.screens.DataScreen
 import lk.thisara.s50control.ui.screens.HomeScreen
 import lk.thisara.s50control.ui.screens.LoginScreen
@@ -142,6 +143,7 @@ private fun MainShell(vm: AppViewModel) {
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(pad)) {
             composable("home") { HomeScreen(vm) }
             composable("wifi") { WifiScreen(vm, onBack = { nav.popBackStack() }) }
+            composable("internet") { InternetSourceScreen(vm, onBack = { nav.popBackStack() }) }
             composable("xray") { XrayScreen(vm) }
             composable("data") { DataScreen(vm) }
             composable("messages") { MessagesScreen(vm, onBack = { nav.popBackStack() }) }

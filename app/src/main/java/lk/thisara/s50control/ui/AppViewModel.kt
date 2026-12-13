@@ -30,6 +30,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val wifiBlocker = lk.thisara.s50control.data.WifiBlocker(api)
     val deviceBlocker = lk.thisara.s50control.data.DeviceBlocker(api, wifiBlocker)
     val speedLimiter = lk.thisara.s50control.data.SpeedLimiter(api)
+    val wiredWan = lk.thisara.s50control.data.WiredWan(api)
     val bandScan = BandScan(this, lk.thisara.s50control.data.SpeedTest(app))
 
     // ---------- App updates ----------

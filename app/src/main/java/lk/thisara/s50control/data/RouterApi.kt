@@ -415,6 +415,10 @@ object Cmd {
     const val VPN_CONFIG = 272
     const val DDOS_PROTECTION = 275
     const val WIRELESS_MACFILTER = 278
+    const val NETWORKMODE_SWITCH = 277
+    const val BROADBAND_SETTING = 302
+    const val WAN_INFO = 206
+    const val SYS_INFO_NETWORK_DETAIL = 1002
     const val WIFI24G_LIST_INFO = 224
     const val WIFI5G_LIST_INFO = 225
     const val APPLY_FILTER = 20

@@ -1,5 +1,6 @@
 package lk.thisara.s50control.ui.screens
 
+import androidx.compose.material.icons.outlined.Cable
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.ui.platform.LocalUriHandler
 import lk.thisara.s50control.BuildConfig
@@ -136,6 +137,9 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         )
 
         AppCard("Mobile connection", Icons.Outlined.SignalCellularAlt, Teal) {
+            SettingRow(Icons.Outlined.Cable, Indigo, "Internet source", "4G SIM, or a cable from another router",
+                onClick = { nav.navigate("internet") },
+                trailing = { Icon(Icons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) })
             SettingRow(Icons.Outlined.SwapVert, Teal, "Mobile data", "Turn the SIM's internet on or off",
                 trailing = {
                     Switch(mobileData == true, { on ->

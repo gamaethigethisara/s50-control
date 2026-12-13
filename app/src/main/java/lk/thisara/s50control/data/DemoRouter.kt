@@ -53,6 +53,9 @@ object DemoRouter {
     private var speedRules = JSONArray()
     private var parentalSpeed = JSONArray()
     private var parentalOn = "0"
+    private var internetSource = "1"
+    private val broadband = obj("LinkMode" to "linkIP", "IpMode" to "dhcp", "MTU" to "1500", "MRU" to "1492",
+        "NatEnable" to "1", "MacClone" to "", "success" to true)
     private val qosGlobal = JSONObject().put("qosSw", "0").put("upBandwidth", "").put("downBandwidth", "")
     private var qosRules = JSONArray()
     private val fwDefaults = JSONArray(listOf(
@@ -125,6 +128,12 @@ object DemoRouter {
                 (extra["datas"] as? JSONArray)?.let { speedRules = JSONArray(it.toString()) }
                 ok()
             } else obj("datas" to speedRules, "success" to true)
+            Cmd.NETWORKMODE_SWITCH -> if (post) { internetSource = extra["networkMode"]?.toString() ?: internetSource; ok() }
+                else obj("networkMode" to internetSource, "success" to true)
+            Cmd.BROADBAND_SETTING -> if (post) {
+                copyIn(broadband, extra, "LinkMode", "IpMode", "MTU", "MRU", "IpAddr4", "Submask4", "Gateway4",
+                    "FirstDns4", "SecDns4", "UserName", "PassWd", "MacClone", "NatEnable"); ok()
+            } else broadband
             Cmd.QOS_CONFIG -> {
                 val sub = extra["subcmd"]?.toString() ?: "0"
                 if (sub == "1") {
