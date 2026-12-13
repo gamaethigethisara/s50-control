@@ -15,11 +15,8 @@ import org.json.JSONObject
  * device while the limited one is away, the rule is switched off so it can't slow the wrong device.
  * The MAC lives on the router, so nothing is stored in the app.
  *
- * The same limit is also written to the parental-control speed limit (cmd 382, js/parent/parentSpeed.js,
- * same shape without a remark, 1–10000 kB/s), because firmwares differ in which of the two lists
- * they actually enforce. Only entries for IPs this app manages are touched there. Parental-control
- * limits only work while parental control is switched on (cmd 391 `enable`), so the app switches
- * it on when it adds a limit; with no URL or time rules that changes nothing else.
+ * cmd 25 only keeps the MAC-to-IP record: on this firmware neither it nor the parental-control speed
+ * list (cmd 382) slows anything. The limit itself is applied with QoS rules (cmd 280), see [applyQos].
  */
 class SpeedLimiter(private val api: RouterApi) {
 
@@ -64,36 +61,85 @@ class SpeedLimiter(private val api: RouterApi) {
         if (!reply.optBoolean("success", false) && reply.optString("message") != "0") {
             throw RouterApi.ApiException("The router rejected the speed limit")
         }
-        runCatching { mirrorToParental(list, before) }
+        applyQos(list, before)
         val applied = api.call(Cmd.APPLY_FILTER, "POST", timeoutMs = 20_000)
         checkAllowed(applied)
     }
 
-    /** Keeps the parental-control speed list in step with the limits this app manages. */
-    private suspend fun mirrorToParental(list: List<JSONObject>, before: List<JSONObject>) {
+    private fun mbpsOf(rule: JSONObject): Int =
+        ((rule.optString("maxSpeed").toIntOrNull() ?: 125) / 125.0).let { kotlin.math.round(it).toInt() }.coerceAtLeast(1)
+
+    private fun wantedRules(list: List<JSONObject>) =
+        list.filter { macOf(it) != null && it.opt("enableRule")?.toString() != "false" }
+
+    /**
+     * Applies the limits with the router's QoS (cmd 280), the only per-device limiter that actually
+     * slows a device on this firmware. QoS works in whole Mbps, with separate download and upload:
+     *  GET/POST {cmd:280, subcmd:0} -> qosSw "1"/"0", upBandwidth, downBandwidth (link totals, Mbps)
+     *  GET/POST {cmd:280, subcmd:1} -> datas:[{ip, port:"All", upBandwidth, downBandwidth,
+     *                                          maxUpBandwidth, maxDownBandwidth}]  (Mbps)
+     * When QoS is off the app switches it on with 1000 Mbps totals, so no other device is slowed,
+     * and switches it off again when its last rule is gone. Rules for other IPs are kept.
+     * Copies an earlier app version put in the parental-control speed list (cmd 382) are removed.
+     */
+    private suspend fun applyQos(list: List<JSONObject>, before: List<JSONObject>) {
         val managedIps = (before + list).filter { macOf(it) != null }.map { it.optString("ip") }.toSet()
-        val wanted = list.filter { macOf(it) != null && it.opt("enableRule")?.toString() != "false" }
-        val j = api.call(Cmd.PARENTAL_CONTROL_SPEED, "GET", mapOf("getfun" to true))
-        checkAllowed(j)
-        val arr = j.optJSONArray("datas") ?: JSONArray()
+        val wanted = wantedRules(list)
+
+        val global = api.call(Cmd.QOS_CONFIG, "GET", mapOf("subcmd" to 0))
+        checkAllowed(global)
+        val rulesReply = api.call(Cmd.QOS_CONFIG, "GET", mapOf("subcmd" to 1))
+        checkAllowed(rulesReply)
+        val arr = rulesReply.optJSONArray("datas") ?: JSONArray()
         val others = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
             .filterNot { it.optString("ip") in managedIps }
         val merged = others + wanted.map {
+            val mbps = mbpsOf(it).toString()
             JSONObject()
-                .put("enableRule", true)
                 .put("ip", it.optString("ip"))
-                .put("maxSpeed", ((it.optString("maxSpeed").toIntOrNull() ?: 1).coerceIn(1, 10_000)).toString())
-                .put("ippro", "IPV4")
+                .put("port", "All")
+                .put("upBandwidth", mbps)
+                .put("downBandwidth", mbps)
+                .put("maxUpBandwidth", mbps)
+                .put("maxDownBandwidth", mbps)
         }
-        val reply = api.call(Cmd.PARENTAL_CONTROL_SPEED, "POST",
-            mapOf("success" to true, "datas" to JSONArray(merged.take(MAX_RULES))), timeoutMs = 20_000)
-        checkAllowed(reply)
-        if (wanted.isNotEmpty()) {
-            val mode = api.call(Cmd.PARENT_MODEL)
-            if (mode.optString("enable") != "1") {
-                checkAllowed(api.call(Cmd.PARENT_MODEL, "POST", mapOf("enable" to "1"), timeoutMs = 20_000))
+
+        val qosOn = global.optString("qosSw") == "1"
+        if (merged.isNotEmpty() && !qosOn) {
+            val r = api.call(Cmd.QOS_CONFIG, "POST", mapOf("subcmd" to 0, "qosSw" to "1",
+                "upBandwidth" to "1000", "downBandwidth" to "1000"), timeoutMs = 20_000)
+            checkAllowed(r)
+        }
+        val r = api.call(Cmd.QOS_CONFIG, "POST", mapOf("subcmd" to 1, "datas" to JSONArray(merged)), timeoutMs = 20_000)
+        checkAllowed(r)
+        if (!r.optBoolean("success", false) && r.optString("message") != "0") {
+            throw RouterApi.ApiException("The router rejected the QoS speed limit")
+        }
+        if (merged.isEmpty() && qosOn && global.optString("upBandwidth") == "1000" && global.optString("downBandwidth") == "1000") {
+            api.call(Cmd.QOS_CONFIG, "POST", mapOf("subcmd" to 0, "qosSw" to "0"), timeoutMs = 20_000)
+        }
+
+        // Clean up copies an earlier version wrote to the parental-control list.
+        runCatching {
+            val p = api.call(Cmd.PARENTAL_CONTROL_SPEED, "GET", mapOf("getfun" to true))
+            val pa = p.optJSONArray("datas") ?: JSONArray()
+            val all = (0 until pa.length()).mapNotNull { pa.optJSONObject(it) }
+            val keep = all.filterNot { it.optString("ip") in managedIps }
+            if (keep.size != all.size) {
+                api.call(Cmd.PARENTAL_CONTROL_SPEED, "POST", mapOf("success" to true, "datas" to JSONArray(keep)), timeoutMs = 20_000)
             }
         }
+    }
+
+    /** True when the router's QoS doesn't match the limits (set by an earlier app version, or changed). */
+    private suspend fun qosOutOfStep(list: List<JSONObject>): Boolean {
+        val wanted = wantedRules(list)
+        val global = api.call(Cmd.QOS_CONFIG, "GET", mapOf("subcmd" to 0))
+        if (wanted.isNotEmpty() && global.optString("qosSw") != "1") return true
+        val arr = api.call(Cmd.QOS_CONFIG, "GET", mapOf("subcmd" to 1)).optJSONArray("datas") ?: JSONArray()
+        val have = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+            .associate { it.optString("ip") to it.optString("maxDownBandwidth") }
+        return wanted.any { have[it.optString("ip")] != mbpsOf(it).toString() }
     }
 
     /** Limits the app manages (rules whose remark starts with a MAC). */
@@ -150,21 +196,7 @@ class SpeedLimiter(private val api: RouterApi) {
         }
         if (changed) save(list, before)
         else runCatching {
-            // Limits set before the parental-control copy existed: add the copy once.
-            val j = api.call(Cmd.PARENTAL_CONTROL_SPEED, "GET", mapOf("getfun" to true))
-            val arr = j.optJSONArray("datas") ?: JSONArray()
-            val have = (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
-                .associate { it.optString("ip") to it.optString("maxSpeed") }
-            val missing = list.any {
-                macOf(it) != null && it.opt("enableRule")?.toString() != "false" &&
-                    have[it.optString("ip")] != ((it.optString("maxSpeed").toIntOrNull() ?: 1).coerceIn(1, 10_000)).toString()
-            }
-            val parentalOff = list.any { macOf(it) != null && it.opt("enableRule")?.toString() != "false" } &&
-                api.call(Cmd.PARENT_MODEL).optString("enable") != "1"
-            if (missing || parentalOff) {
-                mirrorToParental(list, before)
-                api.call(Cmd.APPLY_FILTER, "POST", timeoutMs = 20_000)
-            }
+            if (qosOutOfStep(list)) applyQos(list, before)
         }
         return list.mapNotNull { toLimit(it) }
     }

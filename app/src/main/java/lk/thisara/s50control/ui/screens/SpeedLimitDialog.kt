@@ -47,11 +47,9 @@ fun SpeedLimitDialog(
     onDismiss: () -> Unit,
 ) {
     val start = currentKBps?.let { SpeedLimiter.kBpsToMbps(it) }
-    var text by remember {
-        mutableStateOf(start?.let { if (it % 1.0 == 0.0) it.toInt().toString() else String.format(Locale.US, "%.1f", it) } ?: "")
-    }
-    val mbps = text.replace(',', '.').toDoubleOrNull()
-    val valid = mbps != null && mbps >= 0.1 && mbps <= 1000
+    var text by remember { mutableStateOf(start?.let { kotlin.math.round(it).toInt().coerceAtLeast(1).toString() } ?: "") }
+    val mbps = text.toIntOrNull()?.toDouble()
+    val valid = mbps != null && mbps >= 1 && mbps <= 1000
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -73,17 +71,17 @@ fun SpeedLimitDialog(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { v -> text = v.filter { it.isDigit() || it == '.' || it == ',' }.take(6) },
-                    label = { Text("Max speed (Mbps)") },
+                    onValueChange = { v -> text = v.filter { it.isDigit() }.take(4) },
+                    label = { Text("Max speed (whole Mbps)") },
                     singleLine = true,
                     isError = text.isNotEmpty() && !valid,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "The router limits this device to about this speed. Other devices aren't affected. " +
-                        "The limit follows the device even if its IP address changes.",
+                    "The router's QoS limits this device's download and upload to this speed. " +
+                        "Other devices aren't affected. The limit follows the device even if its IP address changes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

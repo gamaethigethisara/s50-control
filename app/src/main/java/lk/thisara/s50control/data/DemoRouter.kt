@@ -53,6 +53,8 @@ object DemoRouter {
     private var speedRules = JSONArray()
     private var parentalSpeed = JSONArray()
     private var parentalOn = "0"
+    private val qosGlobal = JSONObject().put("qosSw", "0").put("upBandwidth", "").put("downBandwidth", "")
+    private var qosRules = JSONArray()
     private val fwDefaults = JSONArray(listOf(
         JSONObject().put("enableRule", true).put("acceptAll", "true").put("ippro", "IPV4"),
         JSONObject().put("enableRule", true).put("acceptAll", "true").put("ippro", "IPV6"),
@@ -123,6 +125,16 @@ object DemoRouter {
                 (extra["datas"] as? JSONArray)?.let { speedRules = JSONArray(it.toString()) }
                 ok()
             } else obj("datas" to speedRules, "success" to true)
+            Cmd.QOS_CONFIG -> {
+                val sub = extra["subcmd"]?.toString() ?: "0"
+                if (sub == "1") {
+                    if (post) { (extra["datas"] as? JSONArray)?.let { qosRules = JSONArray(it.toString()) }; ok() }
+                    else obj("datas" to qosRules, "success" to true)
+                } else {
+                    if (post) { copyIn(qosGlobal, extra, "qosSw", "upBandwidth", "downBandwidth"); ok() }
+                    else JSONObject(qosGlobal.toString()).put("success", true)
+                }
+            }
             Cmd.PARENT_MODEL -> if (post) { parentalOn = extra["enable"]?.toString() ?: parentalOn; ok() }
                 else obj("enable" to parentalOn, "success" to true)
             Cmd.PARENTAL_CONTROL_SPEED -> if (post) {
