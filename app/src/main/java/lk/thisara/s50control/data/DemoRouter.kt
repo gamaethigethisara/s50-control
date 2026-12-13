@@ -40,6 +40,14 @@ object DemoRouter {
     private val bands = obj("all_band_4g" to "1A000000095", "band_4g_switch" to "0", "band_4g_mask" to "",
         "band_3g_switch" to "0", "band_3g_mask" to "", "success" to true)
 
+    /** Demo Wi-Fi MAC filter, per band ("1" = 2.4 GHz, "0" = 5 GHz). */
+    private val macFilter = mutableMapOf("1" to JSONObject().put("macfilter", "close").put("maclist", JSONArray()),
+        "0" to JSONObject().put("macfilter", "close").put("maclist", JSONArray()))
+
+    private fun demoBlocked(): Set<String> = macFilter.values.filter { it.optString("macfilter") == "deny" }
+        .flatMap { d -> d.optJSONArray("maclist")?.let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("mac") } } ?: emptyList() }
+        .map { WifiBlocker.normalize(it) }.toSet()
+
     private val sms = mutableListOf(
         Triple("3", "Demo Mobile", "Your data balance is 62.6 GB, valid until 31 December."),
         Triple("2", "Demo Mobile", "Thank you for recharging. Your 100 GB plan is now active."),
@@ -92,10 +100,18 @@ object DemoRouter {
                 "imei" to "000000000000000", "softwarever" to "demo", "success" to true,
             )
             Cmd.DHCPCLIENT_INFO -> obj("dhcp_list_info" to JSONArray(listOf(
-                obj("hostname" to "Pixel-5", "ip" to "192.168.8.100", "mac" to "02:11:22:33:44:01", "interface" to "wlan0"),
-                obj("hostname" to "Living-room-TV", "ip" to "192.168.8.101", "mac" to "02:11:22:33:44:02", "interface" to "wlan1"),
-                obj("hostname" to "Laptop", "ip" to "192.168.8.102", "mac" to "02:11:22:33:44:03", "interface" to "wlan1"),
-            )), "success" to true)
+                obj("hostname" to "Pixel-5", "ip" to "192.168.8.100", "mac" to "02:11:22:33:44:01", "interface" to "wlan"),
+                obj("hostname" to "Living-room-TV", "ip" to "192.168.8.101", "mac" to "02:11:22:33:44:02", "interface" to "wlan"),
+                obj("hostname" to "Laptop", "ip" to "192.168.8.102", "mac" to "02:11:22:33:44:03", "interface" to "wlan"),
+                obj("hostname" to "Game-console", "ip" to "192.168.8.103", "mac" to "02:11:22:33:44:04", "interface" to "wlan"),
+            ).filter { WifiBlocker.normalize(it.optString("mac")) !in demoBlocked() }), "success" to true)
+            Cmd.WIRELESS_MACFILTER -> {
+                val sub = extra["subcmd"]?.toString() ?: "1"
+                if (post) {
+                    (extra["datas"] as? JSONObject)?.let { macFilter[sub] = JSONObject(it.toString()) }
+                    ok()
+                } else obj("datas" to macFilter[sub]!!, "success" to true)
+            }
 
             Cmd.WIRELESS_CONFIG, Cmd.WIRELESS5G_CONFIG -> {
                 val w = if (cmd == Cmd.WIRELESS_CONFIG) wifi24 else wifi5
