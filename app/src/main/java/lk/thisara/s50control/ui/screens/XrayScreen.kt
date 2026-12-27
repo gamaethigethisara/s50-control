@@ -105,18 +105,24 @@ fun XrayScreen(vm: AppViewModel) {
     val visible = rememberAppVisible()
     LaunchedEffect(refresh, visible, needPin) {
         if (!visible || needPin) return@LaunchedEffect
+        // The panel's status check runs several commands on the router, so it is asked for only
+        // every 15 s (30 s after an error), never while an action is running, and the profile
+        // list only once here and after changes. Ping and public IP run only when tapped.
+        profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
         while (true) {
-            try {
-                status = vm.xray.status(); error = null
-                if (profiles.isEmpty()) profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
-            } catch (e: XrayApi.PinRequired) {
-                needPin = true; error = null; return@LaunchedEffect
-            } catch (e: XrayApi.PinLocked) {
-                error = e.message
-            } catch (e: Exception) {
-                error = "Can't reach the Xray panel. " + AppViewModel.friendly(e)
+            var wait = 15_000L
+            if (!busy) {
+                try {
+                    status = vm.xray.status(); error = null
+                } catch (e: XrayApi.PinRequired) {
+                    needPin = true; error = null; return@LaunchedEffect
+                } catch (e: XrayApi.PinLocked) {
+                    error = e.message; wait = (e.seconds.coerceAtLeast(30) * 1000L)
+                } catch (e: Exception) {
+                    error = "Can't reach the Xray panel. " + AppViewModel.friendly(e); wait = 30_000L
+                }
             }
-            delay(4_000)
+            delay(wait)
         }
     }
 
