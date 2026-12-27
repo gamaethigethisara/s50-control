@@ -1,5 +1,15 @@
 package lk.thisara.s50control.ui.screens
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,14 +99,23 @@ fun XrayScreen(vm: AppViewModel) {
     var busy by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<XrayApi.Profile?>(null) }
     var log by remember { mutableStateOf("") }
+    var needPin by remember { mutableStateOf(false) }
+    var verifyAsk by remember { mutableStateOf<Triple<String, String, XrayApi.NeedsVerification>?>(null) }
 
     val visible = rememberAppVisible()
-    LaunchedEffect(refresh, visible) {
-        if (!visible) return@LaunchedEffect
-        runCatching { profiles = vm.xray.profiles() }
+    LaunchedEffect(refresh, visible, needPin) {
+        if (!visible || needPin) return@LaunchedEffect
         while (true) {
-            try { status = vm.xray.status(); error = null }
-            catch (e: Exception) { error = "Can't reach the Xray panel. " + AppViewModel.friendly(e) }
+            try {
+                status = vm.xray.status(); error = null
+                if (profiles.isEmpty()) profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
+            } catch (e: XrayApi.PinRequired) {
+                needPin = true; error = null; return@LaunchedEffect
+            } catch (e: XrayApi.PinLocked) {
+                error = e.message
+            } catch (e: Exception) {
+                error = "Can't reach the Xray panel. " + AppViewModel.friendly(e)
+            }
             delay(4_000)
         }
     }
@@ -109,6 +128,24 @@ fun XrayScreen(vm: AppViewModel) {
                 vm.toast = done
                 status = runCatching { vm.xray.status() }.getOrNull() ?: status
                 profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
+            } catch (e: XrayApi.PinRequired) {
+                needPin = true
+            } finally { busy = false }
+        }
+    }
+
+    fun applyServer(name: String, link: String, verify: String? = null) {
+        busy = true
+        vm.action {
+            try {
+                log = vm.xray.apply(name, link, verify).take(400)
+                vm.toast = "Server added and connected"
+                status = runCatching { vm.xray.status() }.getOrNull() ?: status
+                profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
+            } catch (e: XrayApi.NeedsVerification) {
+                verifyAsk = Triple(name, link, e)
+            } catch (e: XrayApi.PinRequired) {
+                needPin = true
             } finally { busy = false }
         }
     }
@@ -134,6 +171,10 @@ fun XrayScreen(vm: AppViewModel) {
 
         error?.let { ErrorBanner(it) }
 
+        if (needPin) {
+            PinCard(vm) { needPin = false; profiles = emptyList(); refresh++ }
+        } else {
+
         AppCard("Controls", Icons.Outlined.Bolt, Violet) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ActionButton("Start", Icons.Outlined.PlayArrow, Emerald,
@@ -153,6 +194,15 @@ fun XrayScreen(vm: AppViewModel) {
                         { on -> run(if (on) "Start on boot enabled" else "Start on boot disabled") { vm.xray.setAutostart(on) } },
                         enabled = s != null && !busy, colors = SwitchDefaults.colors(checkedTrackColor = Violet))
                 })
+            if (s?.udp != null) {
+                SettingRow(Icons.Outlined.SportsEsports, Sky, "UDP through the tunnel",
+                    "Games, calls and QUIC also go through the server",
+                    trailing = {
+                        Switch(s.udp,
+                            { on -> run(if (on) "UDP routing on" else "UDP routing off") { vm.xray.setUdp(on) } },
+                            enabled = !busy, colors = SwitchDefaults.colors(checkedTrackColor = Violet))
+                    })
+            }
         }
 
         AppCard("Connection test", Icons.Outlined.NetworkPing, Sky) {
@@ -188,6 +238,8 @@ fun XrayScreen(vm: AppViewModel) {
                         Text(p.name, fontWeight = FontWeight.SemiBold)
                         Text(if (p.active) "In use" else "Saved", style = MaterialTheme.typography.bodySmall,
                             color = if (p.active) Good else MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (p.detail.isNotBlank()) Text(p.detail, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
                     if (!p.active) {
                         OutlinedButton(onClick = { run("Switched to ${p.name}") { vm.xray.selectProfile(p.id) } },
@@ -200,14 +252,38 @@ fun XrayScreen(vm: AppViewModel) {
             }
         }
 
-        AddProfileCard(busy) { name, link -> run("Server added and applied") { vm.xray.apply(name, link) } }
+        AddProfileCard(busy) { name, link -> applyServer(name, link) }
 
         if (log.isNotBlank()) {
             AppCard("Last response", Icons.Outlined.Terminal, MaterialTheme.colorScheme.onSurfaceVariant) {
                 Text(log, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
             }
         }
+        }
         Spacer(Modifier.height(16.dp))
+    }
+
+    verifyAsk?.let { (name, link, ask) ->
+        AlertDialog(
+            onDismissRequest = { verifyAsk = null },
+            title = { Text("Verify the server by") },
+            text = {
+                Column {
+                    Text("The router can check this server's certificate against either name. Choose the one your provider gave you.",
+                        style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(12.dp))
+                    if (ask.sni.isNotBlank() && ask.sni != ask.address) {
+                        OutlinedButton(onClick = { verifyAsk = null; applyServer(name, link, "sni") },
+                            modifier = Modifier.fillMaxWidth()) { Text("SNI: ${ask.sni}", maxLines = 1) }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    OutlinedButton(onClick = { verifyAsk = null; applyServer(name, link, "address") },
+                        modifier = Modifier.fillMaxWidth()) { Text("Address: ${ask.address}", maxLines = 1) }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { verifyAsk = null }) { Text("Cancel") } },
+        )
     }
 
     deleteTarget?.let { p ->
@@ -224,7 +300,7 @@ private fun AddProfileCard(busy: Boolean, onApply: (String, String) -> Unit) {
     var name by remember { mutableStateOf("") }
     var link by remember { mutableStateOf("") }
     val trimmed = link.trim()
-    val linkOk = trimmed.startsWith("vmess://") || trimmed.startsWith("vless://")
+    val linkOk = trimmed.startsWith("vmess://") || trimmed.startsWith("vless://") || trimmed.startsWith("trojan://")
 
     AppCard("Add a server", Icons.Outlined.AddLink, Emerald) {
         OutlinedTextField(name, { name = it }, label = { Text("Profile name") }, singleLine = true,
@@ -232,9 +308,9 @@ private fun AddProfileCard(busy: Boolean, onApply: (String, String) -> Unit) {
             shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(
-            link, { link = it }, label = { Text("vmess:// or vless:// link") },
+            link, { link = it }, label = { Text("vmess://, vless:// or trojan:// link") },
             isError = link.isNotBlank() && !linkOk,
-            supportingText = { if (link.isNotBlank() && !linkOk) Text("The link must start with vmess:// or vless://") },
+            supportingText = { if (link.isNotBlank() && !linkOk) Text("The link must start with vmess://, vless:// or trojan://") },
             maxLines = 4,
             trailingIcon = {
                 IconButton(onClick = { clipboard.getText()?.text?.let { link = it.trim() } }) {
@@ -251,6 +327,56 @@ private fun AddProfileCard(busy: Boolean, onApply: (String, String) -> Unit) {
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.fillMaxWidth().height(50.dp),
         ) { Text("Add and connect", fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+/** Unlock card for the panel's 5-digit passcode (new Router Killer X panel). */
+@Composable
+private fun PinCard(vm: AppViewModel, onUnlocked: () -> Unit) {
+    var pin by remember { mutableStateOf("") }
+    var rememberPin by remember { mutableStateOf(true) }
+    var working by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    AppCard("Xray panel is locked", Icons.Outlined.Lock, Violet) {
+        Text("The router's Xray panel now asks for its 5-digit passcode. Enter the passcode you set in the panel.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = pin,
+            onValueChange = { v -> pin = v.filter { it.isDigit() }.take(5); message = null },
+            label = { Text("Passcode") },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+            isError = message != null,
+            supportingText = { message?.let { Text(it) } },
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(rememberPin, { rememberPin = it })
+            Text("Remember on this phone", style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(
+            onClick = {
+                working = true
+                scope.launch {
+                    try { vm.unlockXray(pin, rememberPin); onUnlocked() }
+                    catch (e: Exception) { message = AppViewModel.friendly(e) }
+                    finally { working = false }
+                }
+            },
+            enabled = pin.length == 5 && !working,
+            colors = ButtonDefaults.buttonColors(containerColor = Violet),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+        ) { Text(if (working) "Unlocking…" else "Unlock", fontWeight = FontWeight.SemiBold) }
+        Spacer(Modifier.height(6.dp))
+        Text("Forgot it? The panel's passcode can only be reset from the router itself.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

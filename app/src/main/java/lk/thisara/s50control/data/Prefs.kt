@@ -34,6 +34,11 @@ class Prefs(context: Context) {
         get() = secure?.getString("pass", "") ?: ""
         set(v) { secure?.edit()?.putString("pass", v)?.apply() }
 
+    /** Xray panel passcode, kept only in encrypted storage (empty when not saved). */
+    var xrayPin: String
+        get() = secure?.getString("xray_pin", "") ?: ""
+        set(v) { secure?.edit()?.putString("xray_pin", v)?.apply() }
+
     /** Band lock method found on this modem ("qnwprefcfg", "qcfg" or "none"). */
     var bandMethod: String
         get() = prefs.getString("band_method", "") ?: ""

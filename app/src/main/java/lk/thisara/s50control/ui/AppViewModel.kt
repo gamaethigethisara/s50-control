@@ -24,7 +24,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val prefs = Prefs(app)
     val api = RouterApi(prefs.host)
-    val xray = XrayApi(prefs.host)
+    val xray = XrayApi(prefs.host).also { x -> x.savedPin = { prefs.xrayPin } }
     val updater = Updater(app)
     val bandLocker = BandLocker(api)
     val wifiBlocker = lk.thisara.s50control.data.WifiBlocker(api)
@@ -140,6 +140,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 api.host = host.trim()
+                if (xray.host != host.trim()) xray.reset()
                 xray.host = host.trim()
                 api.login(user.trim(), pass)
                 lastUser = user.trim(); lastPass = pass
@@ -183,6 +184,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             poller?.cancel()
             api.logout()
             prefs.password = ""
+            prefs.xrayPin = ""
+            xray.reset()
             loggedIn = false
         }
     }
@@ -208,6 +211,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val reloginLock = Mutex()
 
     /** Runs a background action from the UI and shows the result in a snackbar. */
+    /** Signs in to the Xray panel; saves the passcode (encrypted) only when [remember] is on. */
+    suspend fun unlockXray(pin: String, remember: Boolean) {
+        xray.login(pin)
+        prefs.xrayPin = if (remember && prefs.canStorePassword) pin else ""
+    }
+
     fun action(success: String? = null, block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
