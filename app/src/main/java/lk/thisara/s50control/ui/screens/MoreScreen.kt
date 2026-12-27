@@ -70,6 +70,9 @@ import lk.thisara.s50control.ui.ConfirmDialog
 import lk.thisara.s50control.ui.GradientHeader
 import lk.thisara.s50control.ui.InfoRow
 import lk.thisara.s50control.ui.SettingRow
+import androidx.compose.material3.TextButton
+import lk.thisara.s50control.ui.StatusPill
+import lk.thisara.s50control.ui.theme.Good
 import lk.thisara.s50control.ui.UpdateCard
 import lk.thisara.s50control.ui.theme.Amber
 import lk.thisara.s50control.ui.theme.Emerald
@@ -104,6 +107,7 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
     var airplane by remember { mutableStateOf<Boolean?>(null) }
     var confirmAirplane by remember { mutableStateOf<Boolean?>(null) }
     var ddos by remember { mutableStateOf<Boolean?>(null) }
+    var wps by remember { mutableStateOf<Boolean?>(null) }
     var dmz by remember { mutableStateOf<JSONObject?>(null) }
     var remotePort by remember { mutableStateOf<String?>(null) }
     var restart by remember { mutableStateOf<JSONObject?>(null) }
@@ -121,6 +125,7 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         }
         runCatching { ddos = vm.router { ddos() }.optString("ddosSwich") == "1" }
         runCatching { dmz = vm.router { dmz() } }
+        runCatching { wps = vm.router { wps() }.optString("wlan2g_wps_switch") == "1" }
         runCatching { remotePort = vm.router { remotePort() }.optString("remotePort") }
         runCatching { restart = vm.router { restartSchedule() } }
         runCatching {
@@ -185,6 +190,33 @@ fun MoreScreen(vm: AppViewModel, nav: NavController) {
         }
 
         AppCard("Security", Icons.Outlined.Security, Emerald) {
+            // One-look check of the settings that most often leave a home router open.
+            val checked = upnp != null && ddos != null && dmz != null
+            val issues = buildList<Pair<String, () -> Unit>> {
+                if (wps == true) add("WPS is on: anyone near the router can join with the button or a PIN" to {
+                    vm.action("WPS turned off") { vm.router { setWps(false) }; wps = false }
+                })
+                if (upnp == true) add("UPnP is on: apps can open ports to the internet by themselves" to {
+                    vm.action("UPnP turned off") { vm.router { setUpnp(false) }; upnp = false }
+                })
+                if (dmz?.optString("enabled") == "1") add("DMZ is on: ${dmz?.optString("ip")} is fully open to the internet" to {
+                    val ip = dmz?.optString("ip").orEmpty()
+                    vm.action("DMZ turned off") { vm.router { setDmz(false, ip) }; dmz = vm.router { dmz() } }
+                })
+                if (ddos == false) add("DDoS protection is off" to {
+                    vm.action("DDoS protection on") { vm.router { setDdos(true) }; ddos = true }
+                })
+            }
+            SettingRow(Icons.Outlined.Shield, if (issues.isEmpty()) Good else Amber, "Security check",
+                when { !checked -> "Checking…"; issues.isEmpty() -> "All good"; issues.size == 1 -> "1 thing to fix"; else -> "${issues.size} things to fix" },
+                trailing = { if (checked) StatusPill(if (issues.isEmpty()) "Safe" else "Fix", if (issues.isEmpty()) Good else Amber) })
+            issues.forEach { (text, fix) ->
+                Row(Modifier.fillMaxWidth().padding(start = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = fix) { Text("Fix", color = Amber, fontWeight = FontWeight.SemiBold) }
+                }
+            }
             SettingRow(Icons.Outlined.Hub, Emerald, "UPnP",
                 "Lets games and apps open ports automatically. Keep it off unless you need it.",
                 trailing = {

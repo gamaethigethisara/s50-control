@@ -221,6 +221,7 @@ fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null, onFindBest: (
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 10.dp))
             }
+            CellLockCard(vm)
         }
         Spacer(Modifier.height(16.dp))
     }

@@ -92,6 +92,7 @@ import lk.thisara.s50control.ui.theme.Violet
 fun XrayScreen(vm: AppViewModel) {
     var status by remember { mutableStateOf<XrayApi.Status?>(null) }
     var profiles by remember { mutableStateOf<List<XrayApi.Profile>>(emptyList()) }
+    var plugin by remember { mutableStateOf<XrayApi.PluginVersion?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var ping by remember { mutableStateOf("—") }
     var ip by remember { mutableStateOf("—") }
@@ -109,6 +110,7 @@ fun XrayScreen(vm: AppViewModel) {
         // every 15 s (30 s after an error), never while an action is running, and the profile
         // list only once here and after changes. Ping and public IP run only when tapped.
         profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
+        if (plugin == null) plugin = runCatching { vm.xray.pluginVersion() }.getOrNull()
         while (true) {
             var wait = 15_000L
             if (!busy) {
@@ -230,6 +232,11 @@ fun XrayScreen(vm: AppViewModel) {
             InfoRow("tun2socks", pretty(s?.tun2socks))
             InfoRow("tun0 interface", pretty(s?.tun0))
             InfoRow("Server", s?.server?.takeIf { it != "-" } ?: "—")
+            plugin?.let { p ->
+                InfoRow("Plugin version", p.current + if (p.updateAvailable) " · ${p.latest} available" else "")
+                if (p.updateAvailable) Text("Update the plugin from the router's Xray panel (Web panel in Settings).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
 
         AppCard("Server profiles", Icons.Outlined.Storage, Violet,

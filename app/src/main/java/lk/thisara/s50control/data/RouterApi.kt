@@ -426,6 +426,10 @@ object Cmd {
     const val SPEED_LIMIT = 25
     const val PARENTAL_CONTROL_SPEED = 382
     const val PARENT_MODEL = 391
+    const val STATIC_LEASE = 115
+    const val PARENTAL_CONTROL_TIME = 385
+    const val PARENTAL_CONTROL_URL = 383
+    const val LTE_CELL_LOCK = 160
     const val QOS_CONFIG = 280
     const val MAC_DEFAULT_FILTER = 30
     const val GET_NEIGHBOR_INFO = 282

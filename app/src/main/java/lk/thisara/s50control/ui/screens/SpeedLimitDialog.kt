@@ -81,7 +81,8 @@ fun SpeedLimitDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "The router's QoS limits this device's download and upload to this speed. " +
-                        "Other devices aren't affected. The limit follows the device even if its IP address changes.",
+                        "Other devices aren't affected. The device also gets a fixed IP address, so the limit keeps working " +
+                        "when this app is closed.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

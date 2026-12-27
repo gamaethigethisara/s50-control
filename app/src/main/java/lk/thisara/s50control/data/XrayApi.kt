@@ -189,6 +189,26 @@ class XrayApi(var host: String = "192.168.8.1", var port: Int = 90) {
     /** New panel only: send UDP (games, calls, QUIC) through the tunnel too. */
     suspend fun setUdp(on: Boolean) = command(if (on) "udp_on" else "udp_off")
 
+    /**
+     * New panel only: the plugin's version and whether a newer one is offered (action ota_version).
+     * The reply's field names aren't documented, so common ones are tried; null when unknown.
+     */
+    data class PluginVersion(val current: String, val latest: String?) {
+        val updateAvailable get() = latest != null && latest != current
+    }
+
+    suspend fun pluginVersion(): PluginVersion? {
+        if (demo || !isNewPanel()) return null
+        val r = api("ota_version", post = false)
+        if (r.code !in 200..299) return null
+        val j = runCatching { JSONObject(r.body) }.getOrNull()
+            ?: return r.body.trim().takeIf { it.length in 1..24 && !it.startsWith("ERROR", true) }?.let { PluginVersion(it, null) }
+        fun pick(vararg k: String) = k.firstNotNullOfOrNull { key -> j.optString(key).takeIf { it.isNotBlank() && it != "null" } }
+        val cur = pick("current", "local", "version", "installed", "current_version", "local_version") ?: return null
+        val latest = pick("latest", "remote", "new", "latest_version", "remote_version", "available")
+        return PluginVersion(cur, latest)
+    }
+
     suspend fun ping(): String {
         val t = when { demo -> demoCall("ping"); isNewPanel() -> api("ping", false).textOrThrow(); else -> old("ping") }
         return JSONObject(t).optString("ping", "-")

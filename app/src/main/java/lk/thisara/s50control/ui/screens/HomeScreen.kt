@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -105,6 +106,8 @@ fun HomeScreen(vm: AppViewModel) {
     var limits by remember { mutableStateOf<List<SpeedLimiter.Limit>>(emptyList()) }
     var limitFor by remember { mutableStateOf<Client?>(null) }
     var busyMac by remember { mutableStateOf<String?>(null) }
+    var rulesFor by remember { mutableStateOf<Client?>(null) }
+    var ruleMacs by remember { mutableStateOf<Set<String>>(emptySet()) }
     val context = LocalContext.current
     val myIp = remember(clients) { myWifiIp(context) }
 
@@ -130,6 +133,8 @@ fun HomeScreen(vm: AppViewModel) {
                     val now = clients
                     runCatching { vm.router { vm.speedLimiter.sync(now) } }.onSuccess { limits = it }
                 }
+                // Schedules and website blocks change rarely: check once a minute for the device tags.
+                if (round % 12 == 0) runCatching { vm.router { vm.deviceRules.macsWithRules() } }.onSuccess { ruleMacs = it }
                 error = null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -190,7 +195,9 @@ fun HomeScreen(vm: AppViewModel) {
                 myIp = myIp,
                 busyMac = busyMac,
                 limits = limits,
+                ruleMacs = ruleMacs,
                 onLimit = { limitFor = it },
+                onRules = { rulesFor = it },
                 onBlock = { askBlock = it },
                 onUnblock = { b ->
                     busyMac = b.mac
@@ -232,6 +239,17 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             },
             onDismiss = { limitFor = null },
+        )
+    }
+
+    rulesFor?.let { c ->
+        DeviceRulesDialog(
+            vm = vm,
+            client = c,
+            onChanged = {
+                vm.action { ruleMacs = vm.router { vm.deviceRules.macsWithRules() } }
+            },
+            onDismiss = { rulesFor = null },
         )
     }
 
@@ -295,7 +313,9 @@ private fun DevicesCard(
     myIp: String?,
     busyMac: String?,
     limits: List<SpeedLimiter.Limit>,
+    ruleMacs: Set<String>,
     onLimit: (Client) -> Unit,
+    onRules: (Client) -> Unit,
     onBlock: (Client) -> Unit,
     onUnblock: (DeviceBlocker.Entry) -> Unit,
 ) {
@@ -330,12 +350,15 @@ private fun DevicesCard(
                     if (isMe) add("This phone" to Indigo)
                     if (block != null) add("No internet" to Rose)
                     else if (limit != null) add("Max ${formatMbps(SpeedLimiter.kBpsToMbps(limit.kBps))}" to Amber)
+                    if (block == null && ruleMacs.any { same(it, c.mac) }) add("Rules" to Violet)
                 },
                 busy = busyMac != null && same(busyMac, c.mac),
             ) {
                 if (block != null) {
                     UnblockButton(enabled = busyMac == null) { onUnblock(block) }
                 } else {
+                    ActionIcon(Icons.Outlined.Tune, "Schedule, websites, fixed IP", Violet, enabled = busyMac == null) { onRules(c) }
+                    Spacer(Modifier.width(8.dp))
                     ActionIcon(Icons.Outlined.Speed, "Speed limit", Amber, enabled = busyMac == null) { onLimit(c) }
                     if (!isMe) {
                         Spacer(Modifier.width(8.dp))

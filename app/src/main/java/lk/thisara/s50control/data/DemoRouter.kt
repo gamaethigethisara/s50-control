@@ -53,6 +53,10 @@ object DemoRouter {
     private var speedRules = JSONArray()
     private var parentalSpeed = JSONArray()
     private var parentalOn = "0"
+    private var staticLeases = JSONArray()
+    private var timeRules = JSONArray()
+    private var urlRules = JSONArray()
+    private var cellLock = obj("lte_lock_sw" to "0", "lte_lock_freq" to "", "lte_lock_pci" to "", "lock_4g_flag" to "1")
     private var internetSource = "1"
     private val broadband = obj("LinkMode" to "linkIP", "IpMode" to "dhcp", "MTU" to "1500", "MRU" to "1492",
         "NatEnable" to "1", "MacClone" to "", "success" to true)
@@ -146,6 +150,16 @@ object DemoRouter {
             }
             Cmd.PARENT_MODEL -> if (post) { parentalOn = extra["enable"]?.toString() ?: parentalOn; ok() }
                 else obj("enable" to parentalOn, "success" to true)
+            Cmd.SYS_INFO_NETWORK_DETAIL -> obj("PCI" to "214", "FREQ" to "1650", "ENODEBID" to "61234", "CELL_ID" to "2",
+                "RSRP" to "-92", "SINR" to "14", "success" to true)
+            Cmd.STATIC_LEASE -> if (post) { (extra["datas"] as? JSONArray)?.let { staticLeases = JSONArray(it.toString()) }; ok() }
+                else obj("datas" to staticLeases, "success" to true)
+            Cmd.PARENTAL_CONTROL_TIME -> if (post) { (extra["datas"] as? JSONArray)?.let { timeRules = JSONArray(it.toString()) }; ok() }
+                else obj("datas" to timeRules, "success" to true)
+            Cmd.PARENTAL_CONTROL_URL -> if (post) { (extra["datas"] as? JSONArray)?.let { urlRules = JSONArray(it.toString()) }; ok() }
+                else obj("datas" to urlRules, "success" to true)
+            Cmd.LTE_CELL_LOCK -> if (post) { copyIn(cellLock, extra, "lte_lock_sw", "lte_lock_freq", "lte_lock_pci"); ok() }
+                else JSONObject(cellLock.toString()).put("success", true)
             Cmd.PARENTAL_CONTROL_SPEED -> if (post) {
                 (extra["datas"] as? JSONArray)?.let { parentalSpeed = JSONArray(it.toString()) }
                 ok()

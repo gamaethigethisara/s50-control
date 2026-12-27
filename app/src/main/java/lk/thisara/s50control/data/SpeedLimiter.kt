@@ -162,6 +162,9 @@ class SpeedLimiter(private val api: RouterApi) {
             .put("remark", "$m $label".trim())
             .put("ippro", "IPV4")
         save(list, before)
+        // Give the device a fixed IP so the QoS rule (which the router keys by IP) stays on it
+        // even while the app is closed. Best effort: the limit is already saved.
+        runCatching { DeviceRules(api).reserveIp(m, ip) }
     }
 
     suspend fun remove(mac: String) {
