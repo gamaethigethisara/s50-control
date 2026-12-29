@@ -2,6 +2,7 @@ package lk.thisara.s50control.data
 
 import android.util.Base64
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -65,8 +66,9 @@ class RouterApi(var host: String = "192.168.8.1") {
             conn.outputStream.use { it.write(body.toByteArray()) }
             val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
             return stream?.bufferedReader()?.use { it.readText() } ?: ""
-        } finally {
-            conn.disconnect()
+        } catch (e: java.io.IOException) {
+            conn.disconnect() // a broken connection must not be reused
+            throw e
         }
     }
 
@@ -122,7 +124,9 @@ class RouterApi(var host: String = "192.168.8.1") {
      * An empty list comes back as "". Wired (LAN) devices can only come from the DHCP list.
      * If the station lists can't be read, the DHCP list is used as it is.
      */
-    suspend fun clients(): List<Client> {
+    suspend fun clients(): List<Client> = kotlinx.coroutines.coroutineScope {
+        // The three lists are asked for at the same time.
+        val wifi = async { runCatching { wifiStations() }.getOrNull() }
         val arr = call(Cmd.DHCPCLIENT_INFO).optJSONArray("dhcp_list_info") ?: JSONArray()
         val dhcp = (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
@@ -133,13 +137,13 @@ class RouterApi(var host: String = "192.168.8.1") {
                 iface = o.optString("interface"),
             )
         }
-        val stations = runCatching { wifiStations() }.getOrNull() ?: return dhcp
+        val stations = wifi.await() ?: return@coroutineScope dhcp
         val key = { mac: String -> mac.filter { it.isLetterOrDigit() }.lowercase() }
         val online = stations.associateBy { key(it.mac) }
         val result = dhcp.filter { c -> !c.iface.startsWith("wlan", true) || key(c.mac) in online }.toMutableList()
         // Wi-Fi devices with a fixed IP never ask DHCP, so they are only in the station lists.
         stations.filter { s -> result.none { key(it.mac) == key(s.mac) } }.forEach { result += it }
-        return result
+        result
     }
 
     /** Wi-Fi stations associated now (both bands), or null when the router doesn't give the lists. */
@@ -147,8 +151,10 @@ class RouterApi(var host: String = "192.168.8.1") {
         val bands = listOf(Cmd.WIFI24G_LIST_INFO to "wlan24g_wifi_info", Cmd.WIFI5G_LIST_INFO to "wlan5g_wifi_info")
         val out = mutableListOf<Client>()
         var known = 0
-        for ((cmd, field) in bands) {
-            val j = call(cmd)
+        val replies = kotlinx.coroutines.coroutineScope { bands.map { (cmd, _) -> async { call(cmd) } }.map { it.await() } }
+        for ((idx, band) in bands.withIndex()) {
+            val field = band.second
+            val j = replies[idx]
             when (val v = j.opt(field)) {
                 is JSONArray -> {
                     known++

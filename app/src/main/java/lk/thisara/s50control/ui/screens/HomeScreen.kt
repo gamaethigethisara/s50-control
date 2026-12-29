@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import lk.thisara.s50control.data.Client
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
@@ -95,47 +96,52 @@ import org.json.JSONObject
 
 @Composable
 fun HomeScreen(vm: AppViewModel) {
-    var signal by remember { mutableStateOf<JSONObject?>(null) }
+    var signal by vm::homeSignal
     val sys = vm.sys
-    var dev by remember { mutableStateOf<JSONObject?>(null) }
-    var clients by remember { mutableStateOf<List<Client>>(emptyList()) }
+    var dev by vm::homeDev
+    var clients by vm::homeClients
     var error by remember { mutableStateOf<String?>(null) }
     var tick by remember { mutableIntStateOf(0) }
-    var blockState by remember { mutableStateOf<DeviceBlocker.State?>(null) }
+    var blockState by vm::homeBlock
     var askBlock by remember { mutableStateOf<Client?>(null) }
-    var limits by remember { mutableStateOf<List<SpeedLimiter.Limit>>(emptyList()) }
+    var limits by vm::homeLimits
     var limitFor by remember { mutableStateOf<Client?>(null) }
     var busyMac by remember { mutableStateOf<String?>(null) }
     var rulesFor by remember { mutableStateOf<Client?>(null) }
-    var ruleMacs by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var ruleMacs by vm::homeRuleMacs
     val context = LocalContext.current
     val myIp = remember(clients) { myWifiIp(context) }
 
     val visible = rememberAppVisible()
     LaunchedEffect(tick, visible) {
         if (!visible) return@LaunchedEffect
-        // Signal and devices every 5 s, router health every 15 s; requests run in parallel.
+        // Signal and devices every 5 s, router health every 15 s. Every request runs at the same
+        // time and each part of the screen updates as soon as its own answer arrives, so one slow
+        // reply (the block list, speed limits) never holds back the rest.
         var round = 0
+        val screen = this
+        var extras: kotlinx.coroutines.Job? = null
         while (true) {
+            val r = round
             try {
                 coroutineScope {
-                    val sig = async { vm.router { signal() } }
-                    val cl = async { vm.router { clients() } }
-                    val dv = if (dev == null || round % 3 == 0) async { vm.router { deviceInfo() } } else null
-                    signal = sig.await()
-                    clients = cl.await()
-                    dv?.let { dev = it.await() }
+                    launch {
+                        runCatching { vm.router { signal() } }
+                            .onSuccess { signal = it; error = null }
+                            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; error = AppViewModel.friendly(it) }
+                    }
+                    if (dev == null || r % 3 == 0) launch { runCatching { vm.router { deviceInfo() } }.onSuccess { dev = it } }
+                    launch { runCatching { vm.router { clients() } }.onSuccess { clients = it } }
                 }
-                // The Wi-Fi block list changes rarely: read it every 15 s.
-                if (round % 3 == 0) runCatching { vm.router { vm.deviceBlocker.state() } }.onSuccess { blockState = it }
-                // Speed limits follow each device's MAC: move them to its current IP if it changed.
-                if (round % 3 == 0) {
+                // Block list, speed limits and rule tags change rarely: read them every 15 s (tags every
+                // minute) in the background, so they never slow down the signal and device updates.
+                if (r % 3 == 0 && extras?.isActive != true) extras = screen.launch {
+                    launch { runCatching { vm.router { vm.deviceBlocker.state() } }.onSuccess { blockState = it } }
                     val now = clients
-                    runCatching { vm.router { vm.speedLimiter.sync(now) } }.onSuccess { limits = it }
+                    // Speed limits follow each device's MAC: move them to its current IP if it changed.
+                    launch { runCatching { vm.router { vm.speedLimiter.sync(now) } }.onSuccess { limits = it } }
+                    if (r % 12 == 0) launch { runCatching { vm.router { vm.deviceRules.macsWithRules() } }.onSuccess { ruleMacs = it } }
                 }
-                // Schedules and website blocks change rarely: check once a minute for the device tags.
-                if (round % 12 == 0) runCatching { vm.router { vm.deviceRules.macsWithRules() } }.onSuccess { ruleMacs = it }
-                error = null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -62,6 +62,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var poller: Job? = null
 
+    // ---------- Last values per screen ----------
+    // Kept here (not in the screens) so switching tabs shows the last data at once while a fresh
+    // read runs in the background, instead of an empty "Loading…" screen every time.
+    var homeSignal by mutableStateOf<org.json.JSONObject?>(null)
+    var homeDev by mutableStateOf<org.json.JSONObject?>(null)
+    var homeClients by mutableStateOf<List<lk.thisara.s50control.data.Client>>(emptyList())
+    var homeBlock by mutableStateOf<lk.thisara.s50control.data.DeviceBlocker.State?>(null)
+    var homeLimits by mutableStateOf<List<lk.thisara.s50control.data.SpeedLimiter.Limit>>(emptyList())
+    var homeRuleMacs by mutableStateOf<Set<String>>(emptySet())
+    var bandState by mutableStateOf<BandLocker.State?>(null)
+    var xrayStatus by mutableStateOf<XrayApi.Status?>(null)
+    var xrayProfiles by mutableStateOf<List<XrayApi.Profile>>(emptyList())
+    var xrayPlugin by mutableStateOf<XrayApi.PluginVersion?>(null)
+
+    private fun clearCache() {
+        homeSignal = null; homeDev = null; homeClients = emptyList(); homeBlock = null
+        homeLimits = emptyList(); homeRuleMacs = emptySet(); bandState = null
+        xrayStatus = null; xrayProfiles = emptyList(); xrayPlugin = null
+    }
+
     private var appVisible = true
 
     /** Called from the UI: polling runs only while the app is on screen. */
@@ -142,7 +162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 api.host = host.trim()
-                if (xray.host != host.trim()) xray.reset()
+                if (xray.host != host.trim()) { xray.reset(); clearCache() }
                 xray.host = host.trim()
                 api.login(user.trim(), pass)
                 lastUser = user.trim(); lastPass = pass
@@ -179,6 +199,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             xray.demo = false
             demoMode = false
             speedDown = null; speedUp = null; sys = null
+            clearCache()
             loggedIn = false
             return
         }
@@ -188,6 +209,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             prefs.password = ""
             prefs.xrayPin = ""
             xray.reset()
+            clearCache()
             loggedIn = false
         }
     }

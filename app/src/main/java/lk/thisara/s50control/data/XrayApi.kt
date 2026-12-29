@@ -88,8 +88,9 @@ class XrayApi(var host: String = "192.168.8.1", var port: Int = 90) {
             val cookies = conn.headerFields.entries.filter { it.key.equals("Set-Cookie", true) }
                 .flatMap { it.value }.map { it.substringBefore(';').trim() }.filter { it.contains('=') }
             Reply(code, text, cookies)
-        } finally {
-            conn.disconnect()
+        } catch (e: java.io.IOException) {
+            conn.disconnect() // a broken connection must not be reused
+            throw e
         }
     }
 

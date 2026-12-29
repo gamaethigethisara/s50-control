@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import lk.thisara.s50control.data.BandLocker
 import lk.thisara.s50control.ui.AppCard
 import lk.thisara.s50control.ui.AppViewModel
@@ -72,8 +73,9 @@ private fun bandsLabel(bands: List<Int>) = bands.sorted().joinToString(" + ") { 
 @Composable
 fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null, onFindBest: (() -> Unit)? = null) {
     val locker = vm.bandLocker
-    var state by remember { mutableStateOf<BandLocker.State?>(null) }
-    var signal by remember { mutableStateOf<JSONObject?>(null) }
+    var state by vm::bandState
+    var signal by remember { mutableStateOf(vm.homeSignal) }
+    var fastUntil by remember { mutableStateOf(0L) }
     var error by remember { mutableStateOf<String?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     val selected = remember { mutableStateListOf<Int>() }
@@ -84,15 +86,20 @@ fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null, onFindBest: (
     val visible = rememberAppVisible()
     LaunchedEffect(reload, visible) {
         if (!visible) return@LaunchedEffect
-        try {
-            val st = vm.router { locker.read() }
-            state = st
-            selected.clear(); selected.addAll(st.lockedBands)
-            error = null
-        } catch (e: Exception) { error = AppViewModel.friendly(e) }
+        // Band settings and signal are read at the same time; the last values show meanwhile.
+        state?.let { if (selected.isEmpty()) selected.addAll(it.lockedBands) }
+        launch {
+            try {
+                val st = vm.router { locker.read() }
+                state = st
+                selected.clear(); selected.addAll(st.lockedBands)
+                error = null
+            } catch (e: Exception) { error = AppViewModel.friendly(e) }
+        }
         while (true) {
             runCatching { signal = vm.router { signal() } }
-            delay(5_000)
+            // Every 2 s for half a minute after a lock change, so the new band shows quickly.
+            delay(if (System.currentTimeMillis() < fastUntil) 2_000 else 5_000)
         }
     }
 
@@ -105,7 +112,8 @@ fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null, onFindBest: (
         vm.action("Locked to ${bandsLabel(selected)}") {
             try {
                 vm.router { locker.lock(selected.toList(), current) }
-                delay(8_000); reload++
+                fastUntil = System.currentTimeMillis() + 30_000
+                state = vm.router { locker.read() }
             } finally { busy = false }
         }
     }
@@ -116,7 +124,8 @@ fun BandLockScreen(vm: AppViewModel, onBack: (() -> Unit)? = null, onFindBest: (
         vm.action("All bands unlocked") {
             try {
                 vm.router { locker.unlockAll(current) }
-                delay(8_000); reload++
+                fastUntil = System.currentTimeMillis() + 30_000
+                state = vm.router { locker.read() }
             } finally { busy = false }
         }
     }

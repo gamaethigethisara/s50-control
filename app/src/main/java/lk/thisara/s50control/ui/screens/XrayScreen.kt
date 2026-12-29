@@ -90,9 +90,9 @@ import lk.thisara.s50control.ui.theme.Violet
 
 @Composable
 fun XrayScreen(vm: AppViewModel) {
-    var status by remember { mutableStateOf<XrayApi.Status?>(null) }
-    var profiles by remember { mutableStateOf<List<XrayApi.Profile>>(emptyList()) }
-    var plugin by remember { mutableStateOf<XrayApi.PluginVersion?>(null) }
+    var status by vm::xrayStatus
+    var profiles by vm::xrayProfiles
+    var plugin by vm::xrayPlugin
     var error by remember { mutableStateOf<String?>(null) }
     var ping by remember { mutableStateOf("—") }
     var ip by remember { mutableStateOf("—") }
@@ -109,13 +109,22 @@ fun XrayScreen(vm: AppViewModel) {
         // The panel's status check runs several commands on the router, so it is asked for only
         // every 15 s (30 s after an error), never while an action is running, and the profile
         // list only once here and after changes. Ping and public IP run only when tapped.
-        profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
-        if (plugin == null) plugin = runCatching { vm.xray.pluginVersion() }.getOrNull()
+        // Status first, so the screen shows the tunnel state at once; the profile list and the plugin
+        // version (which may ask the internet for the newest version) load after it in the background.
+        val screen = this
+        var first = true
         while (true) {
             var wait = 15_000L
             if (!busy) {
                 try {
                     status = vm.xray.status(); error = null
+                    if (first) {
+                        first = false
+                        screen.launch {
+                            profiles = runCatching { vm.xray.profiles() }.getOrDefault(profiles)
+                            if (plugin == null) plugin = runCatching { vm.xray.pluginVersion() }.getOrNull()
+                        }
+                    }
                 } catch (e: XrayApi.PinRequired) {
                     needPin = true; error = null; return@LaunchedEffect
                 } catch (e: XrayApi.PinLocked) {
@@ -125,6 +134,16 @@ fun XrayScreen(vm: AppViewModel) {
                 }
             }
             delay(wait)
+        }
+    }
+
+    // Starting or switching the tunnel takes the router a few seconds, so look again soon after an
+    // action instead of waiting for the next 15-second check.
+    suspend fun followUp() {
+        repeat(3) {
+            delay(3_000)
+            if (busy || needPin) return
+            status = runCatching { vm.xray.status() }.getOrNull() ?: status
         }
     }
 
@@ -139,6 +158,7 @@ fun XrayScreen(vm: AppViewModel) {
             } catch (e: XrayApi.PinRequired) {
                 needPin = true
             } finally { busy = false }
+            followUp()
         }
     }
 
@@ -155,6 +175,7 @@ fun XrayScreen(vm: AppViewModel) {
             } catch (e: XrayApi.PinRequired) {
                 needPin = true
             } finally { busy = false }
+            followUp()
         }
     }
 
